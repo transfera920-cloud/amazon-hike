@@ -141,26 +141,6 @@ export default function App() {
 
   return (
     <div className="min-h-dvh bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100">
-      <nav
-        aria-label="站內導覽"
-        className="border-b border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 text-sm font-semibold sm:px-6">
-          <a
-            href="https://amazon-hike.com/"
-            className="inline-flex min-h-[44px] items-center gap-1 text-zinc-800 hover:text-red-600 dark:text-zinc-200 dark:hover:text-red-400"
-          >
-            ← 亞馬遜國家山岳協會
-          </a>
-          <a
-            href="https://amazon-hike.com/tools"
-            className="inline-flex min-h-[44px] items-center gap-1 text-zinc-800 hover:text-red-600 dark:text-zinc-200 dark:hover:text-red-400"
-          >
-            更多登山工具 →
-          </a>
-        </div>
-      </nav>
-
       <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <h1 className="truncate text-lg font-bold tracking-tight text-zinc-950 dark:text-white sm:text-xl">
@@ -475,20 +455,14 @@ export default function App() {
             </ul>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800 sm:flex-row">
+          <p className="border-t border-zinc-200 pt-4 text-base font-semibold dark:border-zinc-800">
             <a
               href="https://amazon-hike.com/"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-red-600 px-5 py-2 text-base font-bold text-white transition-colors hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+              className="underline decoration-zinc-400 underline-offset-4 hover:text-red-600 dark:hover:text-red-400"
             >
-              回到亞馬遜國家山岳協會首頁
+              ← 回到亞馬遜國家山岳協會（amazon-hike.com）
             </a>
-            <a
-              href="https://amazon-hike.com/tools"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-zinc-300 bg-zinc-100 px-5 py-2 text-base font-semibold text-zinc-900 transition-colors hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-            >
-              更多登山工具
-            </a>
-          </div>
+          </p>
 
           <p className="border-t border-zinc-200 pt-4 text-base leading-relaxed text-zinc-700 dark:border-zinc-800 dark:text-zinc-300">
             本工具資料整理自臺灣登山申請一站式服務網，僅供參考，出發前請再向官方確認。緊急狀況請優先撥打 119 或 112。

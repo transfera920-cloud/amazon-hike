@@ -1816,6 +1816,13 @@ ${activityUrls}
         let chapterJsonLd: string | undefined;
         if (normalizedPath === '/intro') {
           rootHtml = await buildIntroLinksHtml(env);
+          chapterJsonLd = buildBreadcrumbJsonLd(
+            [
+              { name: '首頁', url: `${SITE_ORIGIN}/` },
+              { name: '登山入門教學', url: canonicalUrl },
+            ],
+            canonicalUrl
+          );
         } else if (normalizedPath.startsWith('/route/') && !isRouteNotFound) {
           const slug = normalizedPath.replace(/^\/route\//, '').toLowerCase();
           try {
@@ -1920,6 +1927,13 @@ ${activityUrls}
           chapterJsonLd = hl.jsonLd;
         } else if (normalizedPath === '/policies') {
           rootHtml = await buildPoliciesShellHtml(env, routeMeta.title, routeMeta.description);
+          chapterJsonLd = buildBreadcrumbJsonLd(
+            [
+              { name: '首頁', url: `${SITE_ORIGIN}/` },
+              { name: '政策與條款', url: canonicalUrl },
+            ],
+            canonicalUrl
+          );
         } else if (!normalizedPath.startsWith('/intro/')) {
           const pageText =
             normalizedPath === '/' || normalizedPath === '/surveys'
@@ -1932,6 +1946,16 @@ ${activityUrls}
             homeEventsHtml = ev.html;
             chapterJsonLd = withHomeWebPage(ev.jsonLd);
             homeBlocksHtml = await buildHomeBlocksHtml(env);
+          }
+          // /surveys 補上麵包屑結構化資料
+          if (normalizedPath === '/surveys') {
+            chapterJsonLd = buildBreadcrumbJsonLd(
+              [
+                { name: '首頁', url: `${SITE_ORIGIN}/` },
+                { name: '問卷調查', url: canonicalUrl },
+              ],
+              canonicalUrl
+            );
           }
           rootHtml = buildSectionShellHtml(
             routeMeta.title,

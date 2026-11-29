@@ -240,6 +240,7 @@ async function runTests() {
     assert(resRobots.status === 200, '/robots.txt status is 200');
     assert(textRobots.includes('Sitemap: https://amazon-hike.com/sitemap.xml'), '/robots.txt contains sitemap directive');
 
+    assert(textRobots.includes('Sitemap: https://amazon-hike.com/chapter26/sitemap.xml'), '/robots.txt lists chapter26 sitemap');
     const resSitemap = await worker.fetch(new Request('http://localhost/sitemap.xml'), env, {});
     const textSitemap = await resSitemap.text();
     assert(resSitemap.status === 200, '/sitemap.xml status is 200');

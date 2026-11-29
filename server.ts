@@ -1021,6 +1021,7 @@ app.get('/robots.txt', (req: Request, res: Response) => {
 Allow: /
 Disallow: /admin
 Sitemap: https://amazon-hike.com/sitemap.xml
+Sitemap: https://amazon-hike.com/chapter26/sitemap.xml
 `);
 });
 

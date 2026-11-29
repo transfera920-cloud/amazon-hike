@@ -331,6 +331,10 @@ function buildChapterJsonLd(
 
 const SITE_ORIGIN = 'https://amazon-hike.com';
 
+// 由獨立專案渲染、但後台「入門導讀」尚未登錄時,仍要固定收進根 sitemap 的章節。
+// (chapter26 = 登山迷路完整教學指南;若後台已登錄同一路徑,下方會自動去重,不會重複列出)
+const EXTRA_STANDALONE_CHAPTER_SLUGS = ['chapter26'];
+
 /** 把工具網址整理成可放進 href 的字串（相對路徑、絕對網址皆可） */
 function resolveToolHref(raw: string | undefined | null): string {
   const t = (raw || '').trim();
@@ -1252,6 +1256,7 @@ Disallow: /admin
 Disallow: /api/admin/
 
 Sitemap: https://amazon-hike.com/sitemap.xml
+Sitemap: https://amazon-hike.com/chapter26/sitemap.xml
 `,
         {
           headers: {
@@ -1341,6 +1346,18 @@ Sitemap: https://amazon-hike.com/sitemap.xml
   </url>`;
         })
         .filter(Boolean)
+        .join('\n');
+
+      const extraChapterUrls = EXTRA_STANDALONE_CHAPTER_SLUGS
+        .filter((slug) => !seenChapterSlugs.has(slug))
+        .map((slug) => {
+          seenChapterSlugs.add(slug);
+          return `  <url>
+    <loc>${SITE_ORIGIN}/${slug}/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>`;
+        })
         .join('\n');
 
       const seenToolPaths = new Set<string>();
@@ -1470,6 +1487,7 @@ ${rulesUrls}
 ${toolUrls}
 ${chapterUrls}
 ${introChapterUrls}
+${extraChapterUrls}
 ${navUrls}
 ${activityUrls}
 </urlset>`;

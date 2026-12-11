@@ -1,3 +1,4 @@
+import { TOC_GROUPS } from '../utils/tocGroups.js';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import {
   Lock,
@@ -1466,6 +1467,26 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBack, onDataUpdated }) =
                   />
                 </div>
 
+                <div>
+                  <span className="block text-neutral-300 font-medium mb-1">
+                    目錄分類（前台「目錄」依此分組；不勾選 = 依章節編號自動分類，對不到會放在「其他專文」）
+                  </span>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1.5" role="radiogroup" aria-label="目錄分類">
+                    {[{ title: '', label: '自動' }, ...TOC_GROUPS.map((g) => ({ title: g.title, label: g.title }))].map((opt) => (
+                      <label key={opt.title || 'auto'} className="inline-flex items-center gap-1.5 text-neutral-300 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="intro-toc-group"
+                          checked={(editingIntro.tocGroup || '') === opt.title}
+                          onChange={() => setEditingIntro({ ...editingIntro, tocGroup: opt.title })}
+                          className="border-neutral-700 text-emerald-600 focus:ring-0"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="flex items-center gap-6 pt-1">
                   <div>
                     <label className="block text-neutral-300 font-medium mb-1">
@@ -1802,6 +1823,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBack, onDataUpdated }) =
                       <span className="font-bold text-neutral-100">
                         {item.title}
                       </span>
+                      {item.tocGroup && (
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-neutral-800 text-neutral-300 border border-neutral-700">
+                          {item.tocGroup}
+                        </span>
+                      )}
                       {item.pinned && (
                         <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">
                           導讀置頂

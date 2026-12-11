@@ -20,6 +20,8 @@ export interface IntroItem {
   sortOrder: number;
   /** 導讀置頂：為 true 時，顯示在 /intro 頁面最上方的導讀區塊，不再放入一般篇章卡片列表 */
   pinned?: boolean;
+  /** 目錄分類（值為 src/utils/tocGroups.ts 裡的分類名稱）；空白 = 依章節編號自動分類 */
+  tocGroup?: string;
 }
 
 export interface ToolItem {

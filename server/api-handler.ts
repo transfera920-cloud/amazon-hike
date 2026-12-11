@@ -435,6 +435,9 @@ export async function handleApiRequest(
           enabled: item.enabled ?? true,
           sortOrder: Number(item.sortOrder) || 0,
           pinned: item.pinned === true,
+          ...(String(item.tocGroup || '').trim()
+            ? { tocGroup: String(item.tocGroup).trim().slice(0, 30) }
+            : {}),
         };
         const idx = db.intros.findIndex((i) => i.id === cleanItem.id);
         if (idx >= 0) db.intros[idx] = cleanItem;

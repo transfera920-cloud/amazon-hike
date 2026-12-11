@@ -3,6 +3,7 @@ import { PageTextBlock } from './PageTextBlock.js';
 import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Calendar, ExternalLink, ListOrdered } from 'lucide-react';
 import { normalizeUrl } from '../utils/url.js';
 import { isFormalChapterSlug } from '../utils/activitySeo.js';
+import { TOC_GROUPS, TOC_OTHER_TITLE, chapterNumber } from '../utils/tocGroups.js';
 import type { ChapterItem, IntroItem } from '../types.js';
 
 interface IntroViewProps {
@@ -49,24 +50,6 @@ function renderGuideParagraph(text: string): React.ReactNode[] {
   return nodes;
 }
 
-/**
- * 目錄分類：數字 = 章節編號（網址 /chapterNN/ 的 NN）。
- * 新增章節後，把編號加進對應分類即可；沒列進任何分類的會自動出現在最後的「其他專文」。
- */
-const TOC_GROUPS: { title: string; nums: number[] }[] = [
-  { title: '入門與規劃', nums: [1, 2, 15, 25, 28] },
-  { title: '地圖・氣象・導航', nums: [3, 4, 5, 12, 13, 26] },
-  { title: '裝備・體能・技巧', nums: [6, 7, 16, 24, 33, 34, 37] },
-  { title: '風險與應變', nums: [9, 10, 11, 19, 35, 38] },
-  { title: '隊伍與領隊', nums: [8, 17, 20, 21, 22, 23] },
-  { title: '健康與補給', nums: [14, 18, 27, 29, 30, 31, 32] },
-];
-
-function chapterNumber(s: string): number | null {
-  const m = (s || '').match(/chapter0*(\d+)/i);
-  return m ? Number(m[1]) : null;
-}
-
 export const IntroView: React.FC<IntroViewProps> = ({
   chapters = [],
   intros = [],
@@ -97,6 +80,7 @@ export const IntroView: React.FC<IntroViewProps> = ({
         return {
           key: item.id,
           num: chapterNumber(item.slug),
+          group: undefined as string | undefined,
           title: item.title,
           href: isFormal ? `/${item.slug.toLowerCase()}/` : `/intro/${item.slug}`,
           external: false,
@@ -112,6 +96,7 @@ export const IntroView: React.FC<IntroViewProps> = ({
     : listIntros.map((item) => ({
         key: item.id,
         num: chapterNumber(item.url),
+        group: item.tocGroup as string | undefined,
         title: item.title,
         href: normalizeUrl(item.url) || '#',
         external: true,
@@ -119,16 +104,23 @@ export const IntroView: React.FC<IntroViewProps> = ({
       }));
 
   const tocGroups = (() => {
-    const used = new Set<string>();
-    const out = TOC_GROUPS.map((g) => {
-      const items = g.nums
-        .map((n) => tocEntries.find((e) => e.num === n && !used.has(e.key)))
-        .filter((e): e is (typeof tocEntries)[number] => !!e);
-      items.forEach((e) => used.add(e.key));
-      return { title: g.title, items };
-    }).filter((g) => g.items.length > 0);
-    const rest = tocEntries.filter((e) => !used.has(e.key));
-    if (rest.length > 0) out.push({ title: '其他專文', items: rest });
+    const titles = TOC_GROUPS.map((g) => g.title);
+    const byTitle = new Map<string, typeof tocEntries>();
+    const rest: typeof tocEntries = [];
+    for (const e of tocEntries) {
+      // 1) 後台勾選的分類優先；2) 沒勾選就依章節編號的預設分類；3) 都沒有 → 其他專文
+      let title = e.group && titles.includes(e.group) ? e.group : undefined;
+      if (!title && e.num != null) title = TOC_GROUPS.find((g) => g.nums.includes(e.num as number))?.title;
+      if (!title) {
+        rest.push(e);
+        continue;
+      }
+      byTitle.set(title, [...(byTitle.get(title) || []), e]);
+    }
+    const out = titles
+      .filter((t) => byTitle.has(t))
+      .map((t) => ({ title: t, items: byTitle.get(t)! }));
+    if (rest.length > 0) out.push({ title: TOC_OTHER_TITLE, items: rest });
     return out;
   })();
 

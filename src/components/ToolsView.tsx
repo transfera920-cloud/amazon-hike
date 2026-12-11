@@ -3,6 +3,8 @@ import { PageTextBlock } from './PageTextBlock.js';
 import { ArrowLeft, ArrowRight, ExternalLink, Wrench } from 'lucide-react';
 import type { ToolItem } from '../types.js';
 import { normalizeToolUrl, isInternalUrl } from '../utils/url.js';
+import { TOOL_TOC_GROUPS, TOOL_TOC_OTHER, toolRef, splitLeadAndRest } from '../utils/tocGroups.js';
+import { TocNav, type TocEntry } from './TocNav.js';
 
 interface ToolsViewProps {
   tools: ToolItem[];
@@ -14,6 +16,19 @@ interface ToolsViewProps {
 }
 
 export const ToolsView: React.FC<ToolsViewProps> = ({ tools, onBack, introContent, bottomContent }) => {
+  const { lead: introLead, rest: introRest } = splitLeadAndRest(introContent);
+  const tocEntries: TocEntry[] = tools.map((tool) => {
+    const url = normalizeToolUrl(tool.url);
+    return {
+      key: tool.id,
+      ref: toolRef(tool.url),
+      group: tool.tocGroup,
+      title: tool.title,
+      href: url || '#',
+      external: !isInternalUrl(url),
+    };
+  });
+
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6" aria-label="登山工具專區">
       {/* Breadcrumb / Back button */}
@@ -46,7 +61,18 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ tools, onBack, introConten
         </div>
       </div>
 
-      <PageTextBlock text={introContent} position="top" />
+      {/* 上方說明：第一段在目錄上方，其餘在目錄下方 */}
+      <PageTextBlock text={introLead} position="top" />
+
+      <TocNav
+        id="tools-toc"
+        ariaLabel="登山工具目錄"
+        groups={TOOL_TOC_GROUPS}
+        otherTitle={TOOL_TOC_OTHER}
+        entries={tocEntries}
+      />
+
+      <PageTextBlock text={introRest} position="top" />
 
       {/* Tools List */}
       {tools.length === 0 ? (

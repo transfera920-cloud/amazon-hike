@@ -31,6 +31,8 @@ export interface ToolItem {
   url: string;
   enabled: boolean;
   sortOrder: number;
+  /** 目錄分類（值為 src/utils/tocGroups.ts 的 TOOL_TOC_GROUPS 分類名稱）；空白 = 自動分類 */
+  tocGroup?: string;
 }
 
 export interface HighlightItem {

@@ -462,6 +462,9 @@ export async function handleApiRequest(
           url: normalizeToolUrl(item.url),
           enabled: item.enabled ?? true,
           sortOrder: Number(item.sortOrder) || 0,
+          ...(String(item.tocGroup || '').trim()
+            ? { tocGroup: String(item.tocGroup).trim().slice(0, 30) }
+            : {}),
         };
         const idx = db.tools.findIndex((t) => t.id === cleanItem.id);
         if (idx >= 0) db.tools[idx] = cleanItem;

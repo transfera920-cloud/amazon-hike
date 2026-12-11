@@ -49,6 +49,24 @@ function renderGuideParagraph(text: string): React.ReactNode[] {
   return nodes;
 }
 
+/**
+ * 目錄分類：數字 = 章節編號（網址 /chapterNN/ 的 NN）。
+ * 新增章節後，把編號加進對應分類即可；沒列進任何分類的會自動出現在最後的「其他專文」。
+ */
+const TOC_GROUPS: { title: string; nums: number[] }[] = [
+  { title: '入門與規劃', nums: [1, 2, 15, 25, 28] },
+  { title: '地圖・氣象・導航', nums: [3, 4, 5, 12, 13, 26] },
+  { title: '裝備・體能・技巧', nums: [6, 7, 16, 24, 33, 34, 37] },
+  { title: '風險與應變', nums: [9, 10, 11, 19, 35, 38] },
+  { title: '隊伍與領隊', nums: [8, 17, 20, 21, 22, 23] },
+  { title: '健康與補給', nums: [14, 18, 27, 29, 30, 31, 32] },
+];
+
+function chapterNumber(s: string): number | null {
+  const m = (s || '').match(/chapter0*(\d+)/i);
+  return m ? Number(m[1]) : null;
+}
+
 export const IntroView: React.FC<IntroViewProps> = ({
   chapters = [],
   intros = [],
@@ -70,6 +88,7 @@ export const IntroView: React.FC<IntroViewProps> = ({
         const isFormal = isFormalChapterSlug(item.slug);
         return {
           key: item.id,
+          num: chapterNumber(item.slug),
           title: item.title,
           href: isFormal ? `/${item.slug.toLowerCase()}/` : `/intro/${item.slug}`,
           external: false,
@@ -84,11 +103,26 @@ export const IntroView: React.FC<IntroViewProps> = ({
       })
     : listIntros.map((item) => ({
         key: item.id,
+        num: chapterNumber(item.url),
         title: item.title,
         href: normalizeUrl(item.url) || '#',
         external: true,
         onClick: undefined as ((ev: React.MouseEvent) => void) | undefined,
       }));
+
+  const tocGroups = (() => {
+    const used = new Set<string>();
+    const out = TOC_GROUPS.map((g) => {
+      const items = g.nums
+        .map((n) => tocEntries.find((e) => e.num === n && !used.has(e.key)))
+        .filter((e): e is (typeof tocEntries)[number] => !!e);
+      items.forEach((e) => used.add(e.key));
+      return { title: g.title, items };
+    }).filter((g) => g.items.length > 0);
+    const rest = tocEntries.filter((e) => !used.has(e.key));
+    if (rest.length > 0) out.push({ title: '其他專文', items: rest });
+    return out;
+  })();
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6" aria-label="登山入門專區">
@@ -175,20 +209,27 @@ export const IntroView: React.FC<IntroViewProps> = ({
               </span>
               <ChevronDown size={16} className="text-neutral-500 transition-transform group-open/toc:rotate-180" />
             </summary>
-            <ol className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-0.5 px-4 pb-4 pt-1">
-              {tocEntries.map((e) => (
-                <li key={e.key}>
-                  <a
-                    href={e.href}
-                    {...(e.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                    onClick={e.onClick}
-                    className="block rounded px-2 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800/60 hover:text-emerald-400 transition-colors"
-                  >
-                    <span className="leading-snug">{e.title}</span>
-                  </a>
-                </li>
+            <div className="px-4 pb-4 pt-1 space-y-5">
+              {tocGroups.map((g) => (
+                <div key={g.title}>
+                  <p className="px-2 mb-1 text-xs font-bold tracking-wide text-emerald-400">{g.title}</p>
+                  <ol className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-0.5">
+                    {g.items.map((e) => (
+                      <li key={e.key}>
+                        <a
+                          href={e.href}
+                          {...(e.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                          onClick={e.onClick}
+                          className="block rounded px-2 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800/60 hover:text-emerald-400 transition-colors"
+                        >
+                          <span className="leading-snug">{e.title}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               ))}
-            </ol>
+            </div>
           </details>
         </nav>
       )}

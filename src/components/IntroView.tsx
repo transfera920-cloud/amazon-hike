@@ -79,6 +79,14 @@ export const IntroView: React.FC<IntroViewProps> = ({
   const hasChapters = chapters.length > 0;
 
   // 導讀置頂：pinned 的項目獨立顯示在最上方，不放入一般卡片列表
+  const introParas = (introContent || '')
+    .replace(/\r\n?/g, '\n')
+    .split(/\n\s*\n/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const introLead = introParas[0] || '';
+  const introRest = introParas.slice(1).join('\n\n');
+
   const pinnedIntros = intros.filter((i) => i.pinned);
   const listIntros = intros.filter((i) => !i.pinned);
 
@@ -156,7 +164,8 @@ export const IntroView: React.FC<IntroViewProps> = ({
         </div>
       </div>
 
-      <PageTextBlock text={introContent} position="top" />
+      {/* 上方說明：第一段（開場）在目錄上方，其餘（學習路線）在目錄下方，讓目錄不被長文字擠到很下面 */}
+      <PageTextBlock text={introLead} position="top" />
 
       {/* 導讀置頂（pinned）不在前台顯示：內容與「上方說明」重複，只在後台保留 */}
 
@@ -199,6 +208,8 @@ export const IntroView: React.FC<IntroViewProps> = ({
           </details>
         </nav>
       )}
+
+      <PageTextBlock text={introRest} position="top" />
 
       {/* Chapters / Articles List */}
       {!hasChapters && listIntros.length === 0 ? (

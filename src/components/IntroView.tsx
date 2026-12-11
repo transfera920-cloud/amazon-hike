@@ -1,6 +1,6 @@
 import React from 'react';
 import { PageTextBlock } from './PageTextBlock.js';
-import { ArrowLeft, BookOpen, ChevronRight, Calendar, ExternalLink } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Calendar, ExternalLink, ListOrdered } from 'lucide-react';
 import { normalizeUrl } from '../utils/url.js';
 import { isFormalChapterSlug } from '../utils/activitySeo.js';
 import type { ChapterItem, IntroItem } from '../types.js';
@@ -63,6 +63,32 @@ export const IntroView: React.FC<IntroViewProps> = ({
   // 導讀置頂：pinned 的項目獨立顯示在最上方，不放入一般卡片列表
   const pinnedIntros = intros.filter((i) => i.pinned);
   const listIntros = intros.filter((i) => !i.pinned);
+
+  // 目錄資料：有 chapters 用 chapters，否則用 intros（與下方卡片一致）
+  const tocEntries = hasChapters
+    ? chapters.map((item) => {
+        const isFormal = isFormalChapterSlug(item.slug);
+        return {
+          key: item.id,
+          title: item.title,
+          href: isFormal ? `/${item.slug.toLowerCase()}/` : `/intro/${item.slug}`,
+          external: false,
+          onClick: isFormal
+            ? undefined
+            : (ev: React.MouseEvent) => {
+                ev.preventDefault();
+                if (onSelectChapter) onSelectChapter(item.slug);
+                else window.location.pathname = `/intro/${item.slug}`;
+              },
+        };
+      })
+    : listIntros.map((item) => ({
+        key: item.id,
+        title: item.title,
+        href: normalizeUrl(item.url) || '#',
+        external: true,
+        onClick: undefined as ((ev: React.MouseEvent) => void) | undefined,
+      }));
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6" aria-label="登山入門專區">
@@ -133,6 +159,39 @@ export const IntroView: React.FC<IntroViewProps> = ({
           </section>
         );
       })}
+
+      {/* 目錄：與下方卡片同一份後台資料，後台新增／排序後自動更新 */}
+      {tocEntries.length > 0 && (
+        <nav
+          aria-label="登山入門目錄"
+          className="mb-6 rounded border border-neutral-800 bg-neutral-900/40"
+          id="intro-toc"
+        >
+          <details open className="group/toc">
+            <summary className="flex items-center justify-between gap-2 cursor-pointer select-none px-4 py-3 text-sm font-bold text-neutral-100 hover:text-emerald-400 transition-colors list-none [&::-webkit-details-marker]:hidden">
+              <span className="inline-flex items-center gap-2">
+                <ListOrdered size={16} className="text-emerald-400" />
+                目錄
+              </span>
+              <ChevronDown size={16} className="text-neutral-500 transition-transform group-open/toc:rotate-180" />
+            </summary>
+            <ol className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-0.5 px-4 pb-4 pt-1">
+              {tocEntries.map((e) => (
+                <li key={e.key}>
+                  <a
+                    href={e.href}
+                    {...(e.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    onClick={e.onClick}
+                    className="block rounded px-2 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800/60 hover:text-emerald-400 transition-colors"
+                  >
+                    <span className="leading-snug">{e.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </nav>
+      )}
 
       {/* Chapters / Articles List */}
       {!hasChapters && listIntros.length === 0 ? (

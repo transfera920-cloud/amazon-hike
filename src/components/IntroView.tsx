@@ -158,41 +158,7 @@ export const IntroView: React.FC<IntroViewProps> = ({
 
       <PageTextBlock text={introContent} position="top" />
 
-      {/* 導讀（置頂） */}
-      {pinnedIntros.map((guide) => {
-        const paragraphs = (guide.content || guide.description || '')
-          .split(/\n{2,}/)
-          .map((t) => t.trim())
-          .filter(Boolean);
-        return (
-          <section
-            key={guide.id}
-            id={`intro-guide-${guide.id}`}
-            aria-label="登山入門導讀"
-            className="mb-6 rounded border border-emerald-900/60 bg-emerald-950/20 p-5 sm:p-6"
-          >
-            <h2 className="text-base sm:text-lg font-bold text-emerald-300 mb-3">
-              {guide.title}
-            </h2>
-            <div className="space-y-3 text-sm text-neutral-300 leading-relaxed">
-              {paragraphs.map((para, idx) => (
-                <p key={idx} className="whitespace-pre-line">
-                  {renderGuideParagraph(para)}
-                </p>
-              ))}
-            </div>
-            {guide.url && (
-              <a
-                href={normalizeUrl(guide.url) || '#'}
-                className="inline-flex items-center gap-1 mt-4 text-xs font-semibold text-emerald-400 hover:text-emerald-300"
-              >
-                <span>延伸閱讀</span>
-                <ChevronRight size={14} />
-              </a>
-            )}
-          </section>
-        );
-      })}
+      {/* 導讀置頂（pinned）不在前台顯示：內容與「上方說明」重複，只在後台保留 */}
 
       {/* 目錄：與下方卡片同一份後台資料，後台新增／排序後自動更新 */}
       {tocEntries.length > 0 && (

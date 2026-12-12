@@ -129,18 +129,6 @@ export const IntroView: React.FC<IntroViewProps> = ({
 
       {/* 上方說明：第一段（開場）在目錄上方，其餘（學習路線）在目錄下方，讓目錄不被長文字擠到很下面 */}
       <PageTextBlock text={introLead} position="top" />
-
-      {/* 目錄：與下方卡片同一份後台資料，後台新增／排序後自動更新 */}
-      <TocNav
-        id="intro-toc"
-        ariaLabel="登山入門目錄"
-        groups={INTRO_TOC_GROUPS}
-        otherTitle={INTRO_TOC_OTHER}
-        entries={tocEntries}
-      />
-
-      <PageTextBlock text={introRest} position="top" />
-
       {/* 六步驟摘要句（code 固定，GEO 引用用） */}
       <section aria-label="六步驟摘要" className="my-6 border border-neutral-800 rounded bg-neutral-900/40 p-5">
         <h2 className="text-base font-bold text-neutral-100 mb-3">六步驟摘要</h2>
@@ -153,6 +141,18 @@ export const IntroView: React.FC<IntroViewProps> = ({
           <li>第六步摘要：求援、通訊與申請出發前備妥，意外時才有餘裕應變。</li>
         </ul>
       </section>
+
+      {/* 目錄：與下方卡片同一份後台資料，後台新增／排序後自動更新 */}
+      <TocNav
+        id="intro-toc"
+        ariaLabel="登山入門目錄"
+        groups={INTRO_TOC_GROUPS}
+        otherTitle={INTRO_TOC_OTHER}
+        entries={tocEntries}
+      />
+
+      <PageTextBlock text={introRest} position="top" />
+
 
       {/* Chapters / Articles List */}
       {!hasChapters && listIntros.length === 0 ? (

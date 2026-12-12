@@ -82,7 +82,9 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
                 <span>更新時間：{chapter.updatedAt}</span>
               </span>
             )}
-            <span>亞馬遜國家山岳協會 教育委員會編撰</span>
+            <span>
+              作者：林裕彥｜亞馬遜國家山岳協會領隊（登山帶隊逾 10 年；領隊訓練、BLS、WAFA）
+            </span>
           </div>
         </header>
 

@@ -310,9 +310,10 @@ function buildChapterJsonLd(
           chapter.coverImage && /^https?:\/\//i.test(chapter.coverImage)
             ? chapter.coverImage
             : DEFAULT_OG_IMAGE,
-        author: { '@id': 'https://amazon-hike.com/#organization' },
+        author: { '@id': 'https://amazon-hike.com/#author-lin-yuyan' },
         publisher: { '@id': 'https://amazon-hike.com/#organization' },
       },
+      AUTHOR_PERSON,
       {
         '@type': 'BreadcrumbList',
         '@id': `${canonicalUrl}#breadcrumb`,
@@ -357,6 +358,25 @@ function toInternalPath(href: string): string | null {
 }
 
 const ORG_ID = 'https://amazon-hike.com/#organization';
+
+/** 教材作者（所有章節專文同一位作者）。章節 Article 的 author 指向這個 Person。 */
+const AUTHOR_ID = 'https://amazon-hike.com/#author-lin-yuyan';
+const AUTHOR_PERSON: Record<string, unknown> = {
+  '@type': 'Person',
+  '@id': AUTHOR_ID,
+  name: '林裕彥',
+  jobTitle: '登山領隊',
+  description:
+    '亞馬遜國家山岳協會領隊，擁有超過 10 年登山帶隊經驗，帶隊路線涵蓋入門百岳、進階百岳、百岳長程縱走，以及多條極端路線與探勘路線。',
+  url: 'https://amazon-hike.com/intro',
+  worksFor: { '@id': ORG_ID },
+  knowsAbout: ['登山入門教學', '登山領隊與隊伍管理', '高山行程規劃', '山區氣象判讀', '山域風險管理', '野外急救'],
+  hasCredential: [
+    { '@type': 'EducationalOccupationalCredential', name: '登山領隊訓練' },
+    { '@type': 'EducationalOccupationalCredential', name: '基本救命術（Basic Life Support, BLS）' },
+    { '@type': 'EducationalOccupationalCredential', name: '野外進階急救訓練（Wilderness Advanced First Aid, WAFA）' },
+  ],
+};
 
 /**
  * 按鈕列表頁（例如百岳列表）的結構化資料：BreadcrumbList + CollectionPage + ItemList。

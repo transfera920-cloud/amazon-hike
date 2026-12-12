@@ -372,9 +372,25 @@ const AUTHOR_PERSON: Record<string, unknown> = {
   worksFor: { '@id': ORG_ID },
   knowsAbout: ['登山入門教學', '登山領隊與隊伍管理', '高山行程規劃', '山區氣象判讀', '山域風險管理', '野外急救'],
   hasCredential: [
-    { '@type': 'EducationalOccupationalCredential', name: '登山領隊訓練' },
-    { '@type': 'EducationalOccupationalCredential', name: '基本救命術（Basic Life Support, BLS）' },
-    { '@type': 'EducationalOccupationalCredential', name: '野外進階急救訓練（Wilderness Advanced First Aid, WAFA）' },
+    {
+      '@type': 'EducationalOccupationalCredential',
+      name: '山域嚮導專業人員證書',
+      identifier: '114TG040046',
+      recognizedBy: { '@type': 'GovernmentOrganization', name: '運動部全民運動署' },
+      validThrough: '2029-10-30',
+    },
+    {
+      '@type': 'EducationalOccupationalCredential',
+      name: '基本救命術（Basic Life Support, BLS）',
+      recognizedBy: { '@type': 'Organization', name: '中華民國紅十字會' },
+    },
+    {
+      '@type': 'EducationalOccupationalCredential',
+      name: '野外進階急救訓練（Wilderness Advanced First Aid, WAFA）',
+      identifier: 'WAFA115026',
+      recognizedBy: { '@type': 'Organization', name: '台灣野外地區緊急救護協會' },
+      validThrough: '2029-03-24',
+    },
   ],
 };
 
@@ -545,6 +561,51 @@ function buildActivityJsonLd(
           { '@type': 'ListItem', position: 3, name: headline, item: pageUrl },
         ],
       },
+    ],
+  };
+  return JSON.stringify(graph).replace(/</g, '\\u003c');
+}
+
+
+/** /intro FAQ 結構化資料，與頁面常見問題 12 題同步（改 FAQ 時兩處一起改） */
+const INTRO_FAQ: { q: string; a: string }[] = [
+  { q: '登山新手第一次上山，要先學什麼？', a: '先學觀念與規劃，不是先買裝備。順序是選適合的路線、看懂天氣、準備基本裝備、留守回報、知道迷路與高山症怎麼處理。裝備買錯可以換，判斷錯了會出事。' },
+  { q: '第一次爬山適合去哪裡？', a: '從低海拔、路況明確、來回時間短的郊山開始，不要第一次就挑戰百岳。先累積體能與經驗，再逐步進階中級山與百岳。' },
+  { q: '登山新手必備裝備有哪些？', a: '基本必備：登山鞋、背包、兩截式雨衣、頭燈、充足飲水、行動糧、保暖衣物、手機離線地圖與行動電源。不要穿棉質上衣與牛仔褲，濕了會失溫。' },
+  { q: '爬山前一天要準備什麼？', a: '確認天氣預報、路線與折返時間、交通接駁、申請是否完成、保險是否有效，並把行程留給留守人。裝備前一晚打包檢查。' },
+  { q: '登山需要保險與申請嗎？', a: '需要。入山入園申請要合法完成，登山險要保，領隊證照要確認。申請與保險是出事時救援與理賠的依據。' },
+  { q: '天氣預報說會下雨，還可以出發嗎？', a: '不要只看降雨量。風速、溫度、濕度、日長時間與隊員耐受程度都要一起看。預報其實很準，是看解讀功力；即時天候系統性連續不佳，就撤退。' },
+  { q: '行程要怎麼安排才不會太趕？', a: '一天規劃的時間不應該超過日長，甚至更短；每天行走時間應該平均，預留交通接駁、休息與備援。' },
+  { q: '什麼是留守人？一定要有嗎？', a: '要。留守人是山下固定接收回報、判斷是否啟動救援的人。出發前把路線、宿點、折返時間與隊員名單留給留守人，定時或到營地回報。' },
+  { q: '登山迷路怎麼辦？', a: '先停下來，不要亂走。確認位置、保暖、保留電力，依 STOP 原則處理，並聯絡留守人或求援。' },
+  { q: '山上覺得很冷、發抖，需要注意什麼？', a: '失溫不見得是因為冷，是因為濕。濕了、冷了要主動跟領隊說，不要等，處理越早越好。' },
+  { q: '高山症有什麼症狀？怎麼辦？', a: '頭痛、噁心、食慾不振、睡不好、力不從心都可能是高山症。走不動、原因不明，一律以高山症論定，立即啟動專業救援並評估下撤。' },
+  { q: '新手可以自己一個人爬山嗎？', a: '不建議。先跟有經驗的山友或合格領隊累積經驗，學判斷，再評估獨攀。安全感不等於安全，有裝備、有手機，不代表有判斷力。' },
+];
+
+function buildIntroJsonLd(pageUrl: string): string {
+  const graph = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${pageUrl}#breadcrumb`,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: '首頁', item: `${SITE_ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: '登山入門教學', item: pageUrl },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${pageUrl}#faq`,
+        inLanguage: 'zh-TW',
+        mainEntity: INTRO_FAQ.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      },
+      AUTHOR_PERSON,
     ],
   };
   return JSON.stringify(graph).replace(/</g, '\\u003c');
@@ -915,8 +976,8 @@ const ROUTE_META_MAP: Record<string, RouteMetadata> = {
     description: '想找適合自己的登山活動嗎？這裡整理了亞馬遜國家山岳協會（Amazon Alpine Association）近期的活動行事曆、台灣百岳行程介紹與登山入門教學，也提供行前準備與安全小提醒，陪您安心踏出第一步。',
   },
   '/intro': {
-    title: '登山入門指南 | 亞馬遜國家山岳協會',
-    description: '專為登山新手與山友整理的登山入門指南，涵蓋高山裝備清單、行前體能鍛鍊、山林安全自保守則與無痕山林（LNT）準則，助您安全開啟山岳旅程。',
+    title: '登山入門教學｜新手第一次爬山先學什麼：觀念、裝備與安全 | 亞馬遜國家山岳協會',
+    description: '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救、應變法規。第一次上山從低海拔郊山開始，43 講領隊現場教學，含 FAQ 與出發前檢核。',
   },
   '/tools': {
     title: '登山工具與氣象服務 | 亞馬遜國家山岳協會',
@@ -1854,13 +1915,7 @@ ${activityUrls}
         let chapterJsonLd: string | undefined;
         if (normalizedPath === '/intro') {
           rootHtml = await buildIntroLinksHtml(env);
-          chapterJsonLd = buildBreadcrumbJsonLd(
-            [
-              { name: '首頁', url: `${SITE_ORIGIN}/` },
-              { name: '登山入門教學', url: canonicalUrl },
-            ],
-            canonicalUrl
-          );
+          chapterJsonLd = buildIntroJsonLd(canonicalUrl);
         } else if (normalizedPath.startsWith('/route/') && !isRouteNotFound) {
           const slug = normalizedPath.replace(/^\/route\//, '').toLowerCase();
           try {

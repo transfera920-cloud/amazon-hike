@@ -117,6 +117,11 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
 
         {/* Article Footer & Prev/Next Navigation */}
         <footer className="mt-10 pt-6 border-t border-neutral-800">
+          <p className="text-sm text-neutral-300 mb-4">
+            本篇屬於
+            <a href="/intro" onClick={(e) => go(e, onBack)} className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2 mx-1">登山入門教學</a>
+            六步驟學習路線，讀完可回到目錄依序閱讀下一講。
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {prevChapter ? (
               <a

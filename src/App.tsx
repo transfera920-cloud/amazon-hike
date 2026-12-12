@@ -393,8 +393,8 @@ export default function App() {
         description: '想找適合自己的登山活動嗎？這裡整理了亞馬遜國家山岳協會（Amazon Alpine Association）近期的活動行事曆、台灣百岳行程介紹與登山入門教學，也提供行前準備與安全小提醒，陪您安心踏出第一步。',
       },
       '/intro': {
-        title: '登山入門指南 | 亞馬遜國家山岳協會',
-        description: '專為登山新手與山友整理的登山入門指南，涵蓋高山裝備清單、行前體能鍛鍊、山林安全自保守則與無痕山林（LNT）準則，助您安全開啟山岳旅程。',
+        title: '登山入門教學｜新手第一次爬山先學什麼：觀念、裝備與安全 | 亞馬遜國家山岳協會',
+        description: '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救、應變法規。第一次上山從低海拔郊山開始，43 講領隊現場教學，含 FAQ 與出發前檢核。',
       },
       '/tools': {
         title: '登山工具與氣象服務 | 亞馬遜國家山岳協會',
@@ -425,6 +425,8 @@ export default function App() {
       const t = (btn?.seoTitle || '').trim();
       const d = (btn?.metaDescription || '').trim();
       if (t || d) currentMeta = { ...currentMeta, title: t || currentMeta.title, description: d || currentMeta.description };
+      // /intro SEO 標題與描述以 code 為準，避免後臺舊標題覆蓋（與 worker 同步）
+      if (currentPath === '/intro') currentMeta = seoMap['/intro'];
     }
     let is404 = false;
     let customCanonicalUrl: string | undefined;

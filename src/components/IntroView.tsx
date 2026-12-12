@@ -141,6 +141,19 @@ export const IntroView: React.FC<IntroViewProps> = ({
 
       <PageTextBlock text={introRest} position="top" />
 
+      {/* 六步驟摘要句（code 固定，GEO 引用用） */}
+      <section aria-label="六步驟摘要" className="my-6 border border-neutral-800 rounded bg-neutral-900/40 p-5">
+        <h2 className="text-base font-bold text-neutral-100 mb-3">六步驟摘要</h2>
+        <ul className="space-y-2 text-sm text-neutral-300 leading-relaxed">
+          <li>第一步摘要：多數山域意外在出發前就埋下伏筆，行前規劃是最重要的風險控制。</li>
+          <li>第二步摘要：地圖決定你在哪裡，天氣決定你該不該出發、何時撤退。</li>
+          <li>第三步摘要：裝備、水源與體能準備越充分，山上能做的選擇越多。</li>
+          <li>第四步摘要：山上風險多半來自時間、判斷與團隊決策，不只是技術。</li>
+          <li>第五步摘要：迷路從以為自己還在正確路線上就開始，先停下來再判斷。</li>
+          <li>第六步摘要：求援、通訊與申請出發前備妥，意外時才有餘裕應變。</li>
+        </ul>
+      </section>
+
       {/* Chapters / Articles List */}
       {!hasChapters && listIntros.length === 0 ? (
         <div className="p-12 text-center text-xs text-neutral-500 border border-neutral-800 rounded bg-neutral-900/40">

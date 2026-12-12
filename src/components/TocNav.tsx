@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ListOrdered } from 'lucide-react';
+import { ChevronDown, ChevronRight, ExternalLink, ListOrdered } from 'lucide-react';
 import type { TocGroupDef } from '../utils/tocGroups.js';
 
 export interface TocEntry {
@@ -64,9 +64,16 @@ export const TocNav: React.FC<TocNavProps> = ({ id, ariaLabel, groups, otherTitl
                       href={e.href}
                       {...(e.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                       onClick={e.onClick}
-                      className="block rounded px-2 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800/60 hover:text-emerald-400 transition-colors"
+                      className="group/link flex items-center justify-between gap-2 rounded px-2 py-1.5 text-sm text-neutral-200 hover:bg-neutral-800/60 hover:text-emerald-400 transition-colors"
                     >
-                      <span className="leading-snug">{e.title}</span>
+                      <span className="leading-snug underline decoration-neutral-600 decoration-1 underline-offset-4 group-hover/link:decoration-emerald-400/70 transition-colors">
+                        {e.title}
+                      </span>
+                      {e.external ? (
+                        <ExternalLink size={13} aria-hidden="true" className="shrink-0 text-neutral-600 group-hover/link:text-emerald-400 transition-colors" />
+                      ) : (
+                        <ChevronRight size={15} aria-hidden="true" className="shrink-0 text-neutral-600 group-hover/link:text-emerald-400 group-hover/link:translate-x-0.5 transition-all" />
+                      )}
                     </a>
                   </li>
                 ))}

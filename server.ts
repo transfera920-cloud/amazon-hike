@@ -450,8 +450,8 @@ apiRouter.post('/admin/save-page-text', requireAdmin, (req: Request, res: Respon
     if (!btn) {
       return res.status(404).json({ error: '找不到此頁面對應的前台導覽按鈕，請先到「前台按鈕管理」建立後再編輯' });
     }
-    btn.introContent = String(introContent || '').replace(/\r\n?/g, '\n').trim().slice(0, 3000) || undefined;
-    btn.footerContent = String(footerText || '').replace(/\r\n?/g, '\n').trim().slice(0, 3000) || undefined;
+    btn.introContent = String(introContent || '').replace(/\r\n?/g, '\n').trim().slice(0, 10000) || undefined;
+    btn.footerContent = String(footerText || '').replace(/\r\n?/g, '\n').trim().slice(0, 10000) || undefined;
     saveDatabase(db);
     res.json({ success: true, introContent: btn.introContent || '', footerContent: btn.footerContent || '' });
   } catch (err: any) {
@@ -561,8 +561,8 @@ apiRouter.post('/admin/save-nav-button', requireAdmin, (req: Request, res: Respo
       sortOrder: Number(item.sortOrder) || 0,
       categorySlug: cleanCatSlug || undefined,
       mobileBar: typeof item.mobileBar === 'boolean' ? item.mobileBar : undefined,
-      introContent: (item.introContent || '').trim().slice(0, 3000) || undefined,
-      footerContent: (item.footerContent || '').trim().slice(0, 3000) || undefined,
+      introContent: (item.introContent || '').trim().slice(0, 10000) || undefined,
+      footerContent: (item.footerContent || '').trim().slice(0, 10000) || undefined,
       seoTitle: (item.seoTitle || '').trim().slice(0, 120) || undefined,
       metaDescription: (item.metaDescription || '').trim().slice(0, 200) || undefined,
       heroImage: (item.heroImage || '').trim().slice(0, 500) || undefined,

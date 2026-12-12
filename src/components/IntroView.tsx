@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PageTextBlock } from './PageTextBlock.js';
 import { ArrowLeft, BookOpen, ChevronRight, Calendar, ExternalLink } from 'lucide-react';
 import { normalizeUrl } from '../utils/url.js';
@@ -50,6 +50,44 @@ function renderGuideParagraph(text: string): React.ReactNode[] {
   if (last < text.length) nodes.push(text.slice(last));
   return nodes;
 }
+
+
+const CHECKLIST_ITEMS = [
+  '天氣預報看過了，風速、溫度、濕度都確認',
+  '路線、折返時間、天黑時間寫下來了',
+  '入山入園申請完成，登山險有效',
+  '行程留給留守人，回報時間約定好了',
+  '裝備檢查：登山鞋、兩截式雨衣、頭燈、保暖衣物',
+  '飲水、行動糧、備用糧食足夠',
+  '手機離線地圖下載，行動電源充飽',
+  '隊員能力與健康狀況確認，不舒服要主動說',
+];
+
+const InteractiveChecklist: React.FC = () => {
+  const [checked, setChecked] = useState<boolean[]>(() => CHECKLIST_ITEMS.map(() => false));
+  const done = checked.filter(Boolean).length;
+  return (
+    <section aria-label="出發前檢核表" className="my-6 border border-neutral-800 rounded bg-neutral-900/40 p-5">
+      <h2 className="text-base font-bold text-neutral-100 mb-1">出發前檢核表</h2>
+      <p className="text-xs text-neutral-400 mb-3">已完成 {done} / {CHECKLIST_ITEMS.length}</p>
+      <ul className="space-y-2">
+        {CHECKLIST_ITEMS.map((item, i) => (
+          <li key={item}>
+            <label className="flex items-start gap-2.5 text-sm text-neutral-300 leading-relaxed cursor-pointer">
+              <input
+                type="checkbox"
+                checked={checked[i]}
+                onChange={() => setChecked((prev) => prev.map((v, j) => (j === i ? !v : v)))}
+                className="mt-1 h-4 w-4 shrink-0 accent-emerald-500"
+              />
+              <span className={checked[i] ? 'line-through text-neutral-500' : ''}>{item}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
 
 export const IntroView: React.FC<IntroViewProps> = ({
   chapters = [],
@@ -248,7 +286,21 @@ export const IntroView: React.FC<IntroViewProps> = ({
         </div>
       )}
 
-      <PageTextBlock text={bottomContent} position="bottom" />
+      {(() => {
+        const text = bottomContent || '';
+        const start = text.indexOf('## 出發前檢核表');
+        const end = text.indexOf('## 常見問題');
+        if (start >= 0 && end > start) {
+          return (
+            <>
+              <PageTextBlock text={text.slice(0, start)} position="bottom" />
+              <InteractiveChecklist />
+              <PageTextBlock text={text.slice(end)} position="bottom" />
+            </>
+          );
+        }
+        return <PageTextBlock text={bottomContent} position="bottom" />;
+      })()}
     </main>
   );
 };

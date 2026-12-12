@@ -1684,6 +1684,13 @@ ${activityUrls}
           const t = (btn?.seoTitle || '').trim();
           const d = (btn?.metaDescription || '').trim();
           if (t || d) routeMeta = { ...routeMeta, title: t || routeMeta.title, description: d || routeMeta.description };
+          // /intro SEO 標題與描述以 code 為準，避免後臺舊標題覆蓋
+          if (normalizedPath === '/intro') {
+            routeMeta = {
+              title: '登山入門教學｜新手第一次爬山先學什麼：觀念、裝備與安全 | 亞馬遜國家山岳協會',
+              description: '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救、應變法規。第一次上山從低海拔郊山開始，43 講領隊現場教學，含 FAQ 與出發前檢核。',
+            };
+          }
         } catch (err) {
           console.error('Error applying admin SEO override:', err);
         }

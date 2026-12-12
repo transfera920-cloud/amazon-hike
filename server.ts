@@ -347,6 +347,9 @@ apiRouter.post('/admin/save-intro', requireAdmin, (req: Request, res: Response) 
       enabled: item.enabled ?? true,
       sortOrder: Number(item.sortOrder) || 0,
       pinned: item.pinned === true,
+      ...(String(item.tocGroup || '').trim()
+        ? { tocGroup: String(item.tocGroup).trim().slice(0, 30) }
+        : {}),
     };
 
     const existingIndex = db.intros.findIndex((i) => i.id === cleanItem.id);

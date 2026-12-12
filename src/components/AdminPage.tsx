@@ -1468,14 +1468,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBack, onDataUpdated }) =
                   />
                 </div>
 
-                <TocGroupPicker
-                  name="intro-toc-group"
-                  groups={INTRO_TOC_GROUPS}
-                  otherLabel={INTRO_TOC_OTHER}
-                  value={editingIntro.tocGroup}
-                  onChange={(v) => setEditingIntro({ ...editingIntro, tocGroup: v })}
-                />
-
                 <div className="flex items-center gap-6 pt-1">
                   <div>
                     <label className="block text-neutral-300 font-medium mb-1">
@@ -1712,6 +1704,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBack, onDataUpdated }) =
                     className="w-full px-3 py-1.5 rounded bg-neutral-950 border border-neutral-700 text-neutral-100"
                   />
                 </div>
+
+                <TocGroupPicker
+                  name="intro-toc-group"
+                  groups={INTRO_TOC_GROUPS}
+                  otherLabel={INTRO_TOC_OTHER}
+                  value={editingIntro.tocGroup}
+                  onChange={(v) => setEditingIntro({ ...editingIntro, tocGroup: v })}
+                />
 
                 <div className="flex items-center gap-6 pt-1">
                   <div>

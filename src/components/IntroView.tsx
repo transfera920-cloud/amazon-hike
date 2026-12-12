@@ -62,11 +62,10 @@ export const IntroView: React.FC<IntroViewProps> = ({
   // Prefer chapters if available, otherwise fallback to intros if any
   const hasChapters = chapters.length > 0;
 
-  // 導讀置頂：pinned 的項目獨立顯示在最上方，不放入一般卡片列表
   const { lead: introLead, rest: introRest } = splitLeadAndRest(introContent);
 
-  const pinnedIntros = intros.filter((i) => i.pinned);
-  const listIntros = intros.filter((i) => !i.pinned);
+  // 導讀置頂（pinned）只是後台標記，不影響前台：目錄與卡片列表都會包含它，分類也照後台選的 tocGroup
+  const listIntros = intros;
 
   // 目錄資料：有 chapters 用 chapters，否則用 intros（與下方卡片一致）
   const tocEntries: TocEntry[] = hasChapters
@@ -131,8 +130,6 @@ export const IntroView: React.FC<IntroViewProps> = ({
       {/* 上方說明：第一段（開場）在目錄上方，其餘（學習路線）在目錄下方，讓目錄不被長文字擠到很下面 */}
       <PageTextBlock text={introLead} position="top" />
 
-      {/* 導讀置頂（pinned）不在前台顯示：內容與「上方說明」重複，只在後台保留 */}
-
       {/* 目錄：與下方卡片同一份後台資料，後台新增／排序後自動更新 */}
       <TocNav
         id="intro-toc"
@@ -146,11 +143,9 @@ export const IntroView: React.FC<IntroViewProps> = ({
 
       {/* Chapters / Articles List */}
       {!hasChapters && listIntros.length === 0 ? (
-        pinnedIntros.length > 0 ? null : (
         <div className="p-12 text-center text-xs text-neutral-500 border border-neutral-800 rounded bg-neutral-900/40">
           目前暫無登山入門專文資料
         </div>
-        )
       ) : hasChapters ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {chapters.map((item) => {

@@ -15,6 +15,7 @@
 
 ## 主要內容
 - [活動行事曆](https://amazon-hike.com/)
+- [關於協會：立案資訊、領隊資歷與聯絡方式](https://amazon-hike.com/about/)
 - [登山入門教學](https://amazon-hike.com/intro)
 - [登山工具與氣象服務](https://amazon-hike.com/tools)
 - [活動花絮影音](https://amazon-hike.com/highlights)

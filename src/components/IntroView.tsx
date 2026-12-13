@@ -137,6 +137,14 @@ export const IntroView: React.FC<IntroViewProps> = ({
 
   const { lead: introLead, rest: introRest } = splitLeadAndRest(introContent);
 
+  // 頁面更新日期：取章節最新的真實 updatedAt（沒有就不顯示日期）
+  const latestUpdated = chapters
+    .map((c) => c.updatedAt)
+    .filter((d): d is string => /^\d{4}-\d{2}-\d{2}/.test(d || ''))
+    .map((d) => d.slice(0, 10))
+    .sort()
+    .pop();
+
   // 導讀置頂（pinned）只是後台標記，不影響前台：目錄與卡片列表都會包含它，分類也照後台選的 tocGroup
   const listIntros = intros;
 
@@ -195,6 +203,18 @@ export const IntroView: React.FC<IntroViewProps> = ({
             </h1>
             <p className="text-xs text-neutral-400 mt-0.5">
               高山健行觀念、裝備配置與山林實用常識專題指南（共 {chapters.length || listIntros.length} 講）
+            </p>
+            <p className="text-xs text-neutral-500 mt-1">
+              林裕彥（亞馬遜國家山岳協會領隊）整理
+              {latestUpdated && (
+                <>
+                  ｜更新日期：<time dateTime={latestUpdated}>{latestUpdated}</time>
+                </>
+              )}
+              ｜
+              <a href="/about/" className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2">
+                關於協會與作者資歷
+              </a>
             </p>
           </div>
         </div>

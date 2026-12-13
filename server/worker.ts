@@ -61,6 +61,7 @@ const SITE_NAV_LINKS = [
   { href: '/highlights', text: '活動花絮' },
   { href: '/surveys', text: '問卷調查' },
   { href: '/policies', text: '政策與條款' },
+  { href: '/about/', text: '關於協會' },
 ];
 
 /**
@@ -368,7 +369,7 @@ const AUTHOR_PERSON: Record<string, unknown> = {
   jobTitle: '登山領隊',
   description:
     '亞馬遜國家山岳協會領隊，擁有超過 10 年登山帶隊經驗，帶隊路線涵蓋入門百岳、進階百岳、百岳長程縱走，以及多條極端路線與探勘路線。',
-  url: 'https://amazon-hike.com/intro',
+  url: 'https://amazon-hike.com/about/',
   worksFor: { '@id': ORG_ID },
   knowsAbout: ['登山入門教學', '登山領隊與隊伍管理', '高山行程規劃', '山區氣象判讀', '山域風險管理', '野外急救'],
   hasCredential: [
@@ -567,7 +568,7 @@ function buildActivityJsonLd(
 }
 
 
-/** /intro FAQ 結構化資料，與頁面常見問題 12 題同步（改 FAQ 時兩處一起改） */
+/** /intro FAQ 結構化資料，與頁面常見問題同步（改 FAQ 時，IntroView.tsx 的 INTRO_FAQS 與這裡一起改） */
 const INTRO_FAQ: { q: string; a: string }[] = [
   { q: '登山新手第一次上山，要先學什麼？', a: '先學觀念與規劃，不是先買裝備。順序是選適合的路線、看懂天氣、準備基本裝備、留守回報、知道迷路與高山症怎麼處理。裝備買錯可以換，判斷錯了會出事。' },
   { q: '第一次爬山適合去哪裡？', a: '從低海拔、路況明確、來回時間短的郊山開始，不要第一次就挑戰百岳。先累積體能與經驗，再逐步進階中級山與百岳。' },
@@ -588,10 +589,23 @@ const INTRO_FAQ: { q: string; a: string }[] = [
   { q: '新手可以自己一個人爬山嗎？', a: '不建議。先跟有經驗的山友或合格領隊累積經驗，學判斷，再評估獨攀。安全感不等於安全，有裝備、有手機，不代表有判斷力。' },
 ];
 
-function buildIntroJsonLd(pageUrl: string): string {
+function buildIntroJsonLd(pageUrl: string, dateModified?: string): string {
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${pageUrl}#webpage`,
+        url: pageUrl,
+        name: '登山入門教學：新手第一次爬山先學什麼',
+        description: INTRO_SUMMARY,
+        inLanguage: 'zh-TW',
+        ...(dateModified ? { dateModified } : {}),
+        author: { '@id': AUTHOR_ID },
+        publisher: { '@id': ORG_ID },
+        isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+        breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
+      },
       {
         '@type': 'BreadcrumbList',
         '@id': `${pageUrl}#breadcrumb`,
@@ -942,12 +956,46 @@ async function buildHomeBlocksHtml(env: WorkerEnv): Promise<string> {
   }
 }
 
+/** /intro 一句話摘要（放在作者行下方，同時給結構化資料與靜態 HTML 使用） */
+const INTRO_SUMMARY =
+  '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救與應變法規。第一次上山從低海拔、路況明確的郊山開始，不要第一次就挑戰百岳。';
+
 /**
- * 建立 /intro 頁面初始 HTML 的章節導覽清單
+ * /intro 最近更新日：取已啟用章節 updatedAt 的最大值（與 sitemap 同一邏輯）。
+ * 章節沒有真實日期就回傳 undefined，頁面與結構化資料都不顯示日期，不編造。
+ */
+async function getIntroLastmod(env: WorkerEnv): Promise<string | undefined> {
+  try {
+    const db = await loadDatabaseWorker(env);
+    return (db.chapters || [])
+      .filter((c) => c.enabled && CHAPTER_SLUG_RE.test((c.slug || '').toLowerCase()))
+      .map((c) => c.updatedAt)
+      .filter((d): d is string => /^\d{4}-\d{2}-\d{2}/.test(d || ''))
+      .map((d) => d.slice(0, 10))
+      .sort()
+      .pop();
+  } catch (err) {
+    console.error('Error reading intro lastmod:', err);
+    return undefined;
+  }
+}
+
+/**
+ * 建立 /intro 頁面初始 HTML：作者行＋更新日期＋摘要、章節導覽清單、常見問題、站內導覽。
  * 注意：不要加入任何 <h1>、<h2> 或其他標題標籤，/intro 既有的 H1 維持由前端渲染，不要重新設計標題結構。
  */
-async function buildIntroLinksHtml(env: WorkerEnv): Promise<string> {
+async function buildIntroLinksHtml(env: WorkerEnv, lastmod?: string): Promise<string> {
   const pageText = await loadPageTextHtml(env, '/intro');
+  const dateHtml = lastmod ? `｜更新日期：<time datetime="${lastmod}">${lastmod}</time>` : '';
+  const bylineHtml =
+    `<p>林裕彥（亞馬遜國家山岳協會領隊）整理${dateHtml}｜<a href="/about/">關於協會與作者資歷</a></p>` +
+    `<p>${escapeHtml(INTRO_SUMMARY)}</p>`;
+  const faqHtml =
+    '<section aria-label="常見問題"><p><strong>常見問題</strong></p><dl>' +
+    INTRO_FAQ.map((f) => `<dt>${escapeHtml(f.q)}</dt><dd>${escapeHtml(f.a)}</dd>`).join('') +
+    '</dl></section>';
+  const wrap = (middle: string) =>
+    `<main>${bylineHtml}${pageText.top}${middle}${pageText.bottom}${faqHtml}${buildSiteNavHtml()}</main>`;
   try {
     const db = await loadDatabaseWorker(env);
     const enabledChapters = (db.chapters || [])
@@ -955,7 +1003,7 @@ async function buildIntroLinksHtml(env: WorkerEnv): Promise<string> {
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
     if (enabledChapters.length === 0) {
-      return `${pageText.top}${pageText.bottom}`;
+      return wrap('');
     }
 
     const itemsHtml = enabledChapters
@@ -965,10 +1013,10 @@ async function buildIntroLinksHtml(env: WorkerEnv): Promise<string> {
       )
       .join('');
 
-    return `${pageText.top}<nav aria-label="登山入門教學章節"><ul>${itemsHtml}</ul></nav>${pageText.bottom}`;
+    return wrap(`<nav aria-label="登山入門教學章節"><ul>${itemsHtml}</ul></nav>`);
   } catch (err) {
     console.error('Error building intro links HTML:', err);
-    return `${pageText.top}${pageText.bottom}`;
+    return wrap('');
   }
 }
 
@@ -981,7 +1029,7 @@ const ROUTE_META_MAP: Record<string, RouteMetadata> = {
     description: '想找適合自己的登山活動嗎？這裡整理了亞馬遜國家山岳協會（Amazon Alpine Association）近期的活動行事曆、台灣百岳行程介紹與登山入門教學，也提供行前準備與安全小提醒，陪您安心踏出第一步。',
   },
   '/intro': {
-    title: '登山入門教學｜新手第一次爬山先學什麼：觀念、裝備與安全 | 亞馬遜國家山岳協會',
+    title: '登山入門教學｜新手第一次爬山先學什麼｜亞馬遜國家山岳協會',
     description: '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救、應變法規。第一次上山從低海拔郊山開始，43 講領隊現場教學，含 FAQ 與出發前檢核。',
   },
   '/tools': {
@@ -1234,6 +1282,7 @@ async function buildLlmsTxt(env: WorkerEnv): Promise<string> {
 
   lines.push('## 主要頁面');
   lines.push(`- [活動行事曆](${SITE_ORIGIN}/)：協會近期登山活動與行程`);
+  lines.push(`- [關於協會](${SITE_ORIGIN}/about/)：立案資訊、教材作者與領隊資歷、官方聯絡方式`);
   lines.push(`- [登山入門教學](${SITE_ORIGIN}/intro)：從行前規劃、裝備、氣象到安全與法規的入門章節`);
   lines.push(`- [登山工具與氣象服務](${SITE_ORIGIN}/tools)：登山計算工具與氣象、路況查詢`);
   lines.push(`- [活動花絮影音](${SITE_ORIGIN}/highlights)：歷年登山活動影片`);
@@ -1516,7 +1565,7 @@ Sitemap: https://amazon-hike.com/chapter26/sitemap.xml
       const homeLastmodTag = lmTag(maxDate((db.homeBlocks || []).filter((b) => b.enabled).map((b) => b.updatedAt)));
       const introLastmodTag = lmTag(maxDate(enabledChapters.map((c) => c.updatedAt)));
       // /rules/* 為靜態頁，lastmod 直接讀各頁內的 <time datetime="…">，改文章日期時 sitemap 會自動跟著變
-      const rulesPaths = ['/rules/', '/rules/refund/', '/rules/buddy-team/', '/rules/discipline/', '/rules/rope/', '/rules/lost-contact/', '/rules/emergency-contact/', '/rules/food-weigh/'];
+      const rulesPaths = ['/about/', '/rules/', '/rules/refund/', '/rules/buddy-team/', '/rules/discipline/', '/rules/rope/', '/rules/lost-contact/', '/rules/emergency-contact/', '/rules/food-weigh/'];
       const rulesUrls = (
         await Promise.all(
           rulesPaths.map(async (rp) => {
@@ -1692,7 +1741,7 @@ ${activityUrls}
           // /intro SEO 標題與描述以 code 為準，避免後臺舊標題覆蓋
           if (normalizedPath === '/intro') {
             routeMeta = {
-              title: '登山入門教學｜新手第一次爬山先學什麼：觀念、裝備與安全 | 亞馬遜國家山岳協會',
+              title: '登山入門教學｜新手第一次爬山先學什麼｜亞馬遜國家山岳協會',
               description: '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救、應變法規。第一次上山從低海拔郊山開始，43 講領隊現場教學，含 FAQ 與出發前檢核。',
             };
           }
@@ -1926,8 +1975,9 @@ ${activityUrls}
         let rootHtml: string | undefined;
         let chapterJsonLd: string | undefined;
         if (normalizedPath === '/intro') {
-          rootHtml = await buildIntroLinksHtml(env);
-          chapterJsonLd = buildIntroJsonLd(canonicalUrl);
+          const introLastmod = await getIntroLastmod(env);
+          rootHtml = await buildIntroLinksHtml(env, introLastmod);
+          chapterJsonLd = buildIntroJsonLd(canonicalUrl, introLastmod);
         } else if (normalizedPath.startsWith('/route/') && !isRouteNotFound) {
           const slug = normalizedPath.replace(/^\/route\//, '').toLowerCase();
           try {

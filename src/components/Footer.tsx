@@ -4,13 +4,15 @@ interface FooterProps {
   onNavigate?: (path: string) => void;
 }
 
-const FOOTER_LINKS = [
+// fullLoad：靜態頁（不是 SPA 路由），點擊時交給瀏覽器整頁載入
+const FOOTER_LINKS: { href: string; text: string; fullLoad?: boolean }[] = [
   { href: '/', text: '活動行事曆' },
   { href: '/intro', text: '登山入門教學' },
   { href: '/tools', text: '登山工具' },
   { href: '/highlights', text: '活動花絮' },
   { href: '/surveys', text: '問卷調查' },
   { href: '/policies', text: '政策與條款' },
+  { href: '/about/', text: '關於協會', fullLoad: true },
 ];
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
@@ -31,7 +33,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <li key={item.href}>
                 <a
                   href={item.href}
-                  onClick={(e) => handleClick(e, item.href)}
+                  onClick={item.fullLoad ? undefined : (e) => handleClick(e, item.href)}
                   className="hover:text-emerald-300 hover:underline transition-colors"
                 >
                   {item.text}

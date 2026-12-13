@@ -95,12 +95,13 @@ function buildSectionShellHtml(title: string, description: string, topHtml = '',
  * <h1> 固定為協會名稱（與前端 Header 一致），接著是協會簡介，再依序放入
  * 導讀與近期活動（topHtml）、內容區塊與常見問題（bottomHtml）。
  */
-function buildHomeShellHtml(topHtml = '', bottomHtml = ''): string {
+function buildHomeShellHtml(topHtml = '', bottomHtml = '', lastmod?: string): string {
+  const dateHtml = lastmod ? `<p>更新日期：<time datetime="${lastmod}">${lastmod}</time></p>` : '';
   return (
     '<main><h1>亞馬遜國家山岳協會</h1>' +
     '<p>Amazon Alpine Association，社團法人・立案編號 台內團自第1130008137號。' +
     '協會宗旨：提倡全民運動、鍛鍊強健體魄、培養互助團隊精神，以及接觸大自然與山林相關知識及技能。</p>' +
-    `${topHtml}${bottomHtml}${buildSiteNavHtml()}</main>`
+    `${dateHtml}${topHtml}${bottomHtml}${buildSiteNavHtml()}</main>`
   );
 }
 
@@ -924,7 +925,7 @@ const HOME_WEBPAGE_NODE = {
 };
 
 /** 把首頁 WebPage 節點合併進既有的 JSON-LD（例如 Event），輸出單一 @graph */
-function withHomeWebPage(existing?: string): string {
+function withHomeWebPage(existing?: string, opts: { dateModified?: string; faqNode?: Record<string, unknown> } = {}): string {
   let nodes: unknown[] = [];
   if (existing) {
     try {
@@ -934,7 +935,91 @@ function withHomeWebPage(existing?: string): string {
       nodes = [];
     }
   }
-  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [HOME_WEBPAGE_NODE, ...nodes] }).replace(/</g, '\\u003c');
+  const pageNode = {
+    ...HOME_WEBPAGE_NODE,
+    publisher: { '@id': ORG_ID },
+    ...(opts.dateModified ? { dateModified: opts.dateModified } : {}),
+  };
+  const extra = opts.faqNode ? [opts.faqNode] : [];
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [pageNode, ...nodes, ...extra] }).replace(/</g, '\\u003c');
+}
+
+/**
+ * 首頁最近更新日：取已啟用且有內容的「首頁區塊」updatedAt 最大值（與前台 HomeBlocksSection 顯示同一個日期）。
+ * 沒有真實日期就回傳 undefined，不編造。
+ */
+async function getHomeLastmod(env: WorkerEnv): Promise<string | undefined> {
+  try {
+    const db = await loadDatabaseWorker(env);
+    return (db.homeBlocks || [])
+      .filter((b) => b.enabled && (b.title || '').trim() && (b.content || '').trim())
+      .map((b) => b.updatedAt)
+      .filter((d): d is string => /^\d{4}-\d{2}-\d{2}/.test(d || ''))
+      .map((d) => d.slice(0, 10))
+      .sort()
+      .pop();
+  } catch (err) {
+    console.error('Error reading home lastmod:', err);
+    return undefined;
+  }
+}
+
+/**
+ * 從後台文字解析「常見問題」：標題行「常見問題」之後，每個空白行分隔的段落＝第一行問題（以？結尾）＋其後答案。
+ * [文字](網址) 轉成純文字，所以結構化資料與畫面上看到的字一致。
+ */
+function parseFaqFromText(text: string): { q: string; a: string }[] {
+  const stripLinks = (s: string) =>
+    s.replace(/!?\[([^\]]*)\]\([^)\s]+(?:\s+"[^"]*")?\)/g, '$1').replace(/\s+/g, ' ').trim();
+  const blocks = text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+  const out: { q: string; a: string }[] = [];
+  let inFaq = false;
+  for (const block of blocks) {
+    let lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (!inFaq) {
+      if (lines.length > 0 && /^#*\s*常見問題$/.test(lines[0])) {
+        inFaq = true;
+        lines = lines.slice(1);
+      } else {
+        continue;
+      }
+    }
+    if (lines.length < 2) continue;
+    const q = stripLinks(lines[0]);
+    if (!/[？?]$/.test(q)) continue;
+    const a = stripLinks(lines.slice(1).join(' '));
+    if (a) out.push({ q, a });
+  }
+  return out;
+}
+
+/** 首頁 FAQPage 節點：內容來自後台首頁「下文」的常見問題，後台改文字時自動同步；少於 2 題就不輸出 */
+async function getHomeFaqNode(env: WorkerEnv): Promise<Record<string, unknown> | undefined> {
+  try {
+    const db = await loadDatabaseWorker(env);
+    const btn = (db.navButtons || []).find(
+      (b) => ((b.url || '').replace(/\/+$/, '') || '/') === '/' || b.id === PAGE_TEXT_BUTTON_IDS['/']
+    );
+    const faqs = parseFaqFromText((btn?.footerContent || '').trim());
+    if (faqs.length < 2) return undefined;
+    return {
+      '@type': 'FAQPage',
+      '@id': `${SITE_ORIGIN}/#faq`,
+      inLanguage: 'zh-TW',
+      mainEntity: faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    };
+  } catch (err) {
+    console.error('Error building home FAQ schema:', err);
+    return undefined;
+  }
 }
 
 /**
@@ -1920,9 +2005,12 @@ ${activityUrls}
           const pageText = await loadPageTextHtml(env, '/');
           const ev = await buildHomeEvents(env);
           const homeBlocksHtml = await buildHomeBlocksHtml(env);
+          const homeLastmod = await getHomeLastmod(env);
+          const homeFaqNode = await getHomeFaqNode(env);
           const rootHtml = buildHomeShellHtml(
             pageText.top + ev.html,
-            pageText.bottom + homeBlocksHtml
+            pageText.bottom + homeBlocksHtml,
+            homeLastmod
           );
           return applyRouteMeta(
             indexResponse,
@@ -1931,7 +2019,7 @@ ${activityUrls}
             undefined,
             rootHtml,
             false,
-            ev.jsonLd || undefined
+            withHomeWebPage(ev.jsonLd || undefined, { dateModified: homeLastmod, faqNode: homeFaqNode })
           );
         }
         return indexResponse;

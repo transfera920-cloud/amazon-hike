@@ -19,6 +19,14 @@ export const HomeBlocksSection: React.FC<HomeBlocksSectionProps> = ({ blocks }) 
 
   if (list.length === 0) return null;
 
+  // 頁面更新日期：取上述區塊最新的真實 updatedAt（沒有就不顯示）；Worker 的初始 HTML 與結構化資料用同一個日期
+  const latestUpdated = list
+    .map((b) => b.updatedAt)
+    .filter((d): d is string => /^\d{4}-\d{2}-\d{2}/.test(d || ''))
+    .map((d) => d.slice(0, 10))
+    .sort()
+    .pop();
+
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-12" data-home-blocks>
       {list.map((block) => {
@@ -38,6 +46,11 @@ export const HomeBlocksSection: React.FC<HomeBlocksSectionProps> = ({ blocks }) 
           </section>
         );
       })}
+      {latestUpdated && (
+        <p className="mt-8 text-xs text-neutral-500">
+          更新日期：<time dateTime={latestUpdated}>{latestUpdated}</time>
+        </p>
+      )}
     </div>
   );
 };

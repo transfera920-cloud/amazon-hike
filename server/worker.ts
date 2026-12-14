@@ -96,7 +96,11 @@ function buildSectionShellHtml(title: string, description: string, topHtml = '',
  * 導讀與近期活動（topHtml）、內容區塊與常見問題（bottomHtml）。
  */
 function buildHomeShellHtml(topHtml = '', bottomHtml = '', lastmod?: string): string {
-  const dateHtml = lastmod ? `<p>更新日期：<time datetime="${lastmod}">${lastmod}</time></p>` : '';
+  // 作者署名與更新日期：與前端 HomeBlocksSection 相同文字，作者 Person 的名稱在頁面上看得到
+  const dateHtml =
+    `<p>林裕彥（亞馬遜國家山岳協會領隊）整理` +
+    (lastmod ? `｜更新日期：<time datetime="${lastmod}">${lastmod}</time>` : '') +
+    `｜<a href="/about/">關於協會與作者資歷</a></p>`;
   return (
     '<main><h1>亞馬遜國家山岳協會</h1>' +
     '<p>Amazon Alpine Association，社團法人・立案編號 台內團自第1130008137號。' +
@@ -909,19 +913,6 @@ async function buildHomeEvents(env: WorkerEnv): Promise<{ html: string; jsonLd: 
 }
 
 /** 首頁專屬的 WebPage 節點（原本寫在 index.html，導致所有頁面都宣稱自己是首頁） */
-/** 協會提供的服務：登山行程。目前行事曆資料沒有價格與名額欄位，所以不輸出 Offer，也不編造價格。 */
-const HIKING_TRIP_SERVICE_NODE = {
-  '@type': 'Service',
-  '@id': `${SITE_ORIGIN}/#service-hiking-trips`,
-  name: '登山行程服務',
-  serviceType: '登山行程',
-  description: '亞馬遜國家山岳協會規劃的台灣百岳與高山登山行程，日期與內容以活動行事曆為準。',
-  url: `${SITE_ORIGIN}/`,
-  provider: { '@id': ORG_ID },
-  areaServed: { '@type': 'Country', name: '台灣' },
-  termsOfService: `${SITE_ORIGIN}/policies`,
-};
-
 const HOME_WEBPAGE_NODE = {
   '@type': 'WebPage',
   '@id': `${SITE_ORIGIN}/#webpage`,
@@ -951,14 +942,15 @@ function withHomeWebPage(existing?: string, opts: { dateModified?: string; faqNo
   const homeMeta = ROUTE_META_MAP['/'];
   const pageNode = {
     ...HOME_WEBPAGE_NODE,
-    name: homeMeta.title,
+    // name 用頁面上看得到的 H1 文字（結構化資料的名稱必須與可見內容一致）
+    name: '亞馬遜國家山岳協會',
     description: homeMeta.description,
     author: { '@id': AUTHOR_ID },
     publisher: { '@id': ORG_ID },
     ...(opts.dateModified ? { dateModified: opts.dateModified } : {}),
   };
   const extra = opts.faqNode ? [opts.faqNode] : [];
-  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [pageNode, AUTHOR_PERSON, HIKING_TRIP_SERVICE_NODE, ...nodes, ...extra] }).replace(/</g, '\\u003c');
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [pageNode, AUTHOR_PERSON, ...nodes, ...extra] }).replace(/</g, '\\u003c');
 }
 
 /**
@@ -998,7 +990,7 @@ function parseFaqFromText(text: string): { q: string; a: string }[] {
   for (const block of blocks) {
     let lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
     if (!inFaq) {
-      if (lines.length > 0 && /^#*\s*常見問題$/.test(lines[0])) {
+      if (lines.length > 0 && /^#*\s*(?:[^\s，。？?]{0,12})?常見問題$/.test(lines[0])) {
         inFaq = true;
         lines = lines.slice(1);
       } else {
@@ -1006,9 +998,9 @@ function parseFaqFromText(text: string): { q: string; a: string }[] {
       }
     }
     if (lines.length < 2) continue;
-    const q = stripLinks(lines[0]);
+    const q = stripLinks(lines[0]).replace(/^Q\s*[：:]\s*/i, '');
     if (!/[？?]$/.test(q)) continue;
-    const a = stripLinks(lines.slice(1).join(' '));
+    const a = stripLinks(lines.slice(1).join(' ')).replace(/^A\s*[：:]\s*/i, '');
     if (a) out.push({ q, a });
   }
   return out;
@@ -1021,7 +1013,14 @@ async function getHomeFaqNode(env: WorkerEnv): Promise<Record<string, unknown> |
     const btn = (db.navButtons || []).find(
       (b) => ((b.url || '').replace(/\/+$/, '') || '/') === '/' || b.id === PAGE_TEXT_BUTTON_IDS['/']
     );
-    const faqs = parseFaqFromText((btn?.footerContent || '').trim());
+    let faqs = parseFaqFromText((btn?.footerContent || '').trim());
+    if (faqs.length < 2) {
+      // 首頁常見問題也可能寫在「首頁區塊」：標題含「常見問題」，內容為每題一段（Q：問題？／A：答案）
+      const faqBlock = (db.homeBlocks || []).find(
+        (b) => b.enabled && /常見問題/.test((b.title || '').trim()) && (b.content || '').trim()
+      );
+      if (faqBlock) faqs = parseFaqFromText(`常見問題\n\n${faqBlock.content.trim()}`);
+    }
     if (faqs.length < 2) return undefined;
     return {
       '@type': 'FAQPage',

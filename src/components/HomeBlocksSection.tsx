@@ -46,11 +46,18 @@ export const HomeBlocksSection: React.FC<HomeBlocksSectionProps> = ({ blocks }) 
           </section>
         );
       })}
-      {latestUpdated && (
-        <p className="mt-8 text-xs text-neutral-500">
-          更新日期：<time dateTime={latestUpdated}>{latestUpdated}</time>
-        </p>
-      )}
+      <p className="mt-8 text-xs text-neutral-500">
+        林裕彥（亞馬遜國家山岳協會領隊）整理
+        {latestUpdated && (
+          <>
+            ｜更新日期：<time dateTime={latestUpdated}>{latestUpdated}</time>
+          </>
+        )}
+        ｜
+        <a href="/about/" className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2">
+          關於協會與作者資歷
+        </a>
+      </p>
     </div>
   );
 };

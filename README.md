@@ -1,8 +1,9 @@
-## GEO 更新（2026-12-14）
-- 首頁 WebPage 補 name、description、author，並輸出作者 Person 與「登山行程服務」Service 節點（沒有價格與名額欄位，所以不輸出 Offer）。
-- 新增 /.well-known/ai.txt、/ai/summary.json、/ai/faq.json（與首頁「常見問題」同步）、/ai/service.json，路徑已加入 wrangler.jsonc 的 run_worker_first。
+## GEO 更新（2026-12-14，第二版）
+- 首頁 WebPage 補 name（用頁面上看得到的 H1 文字）、description、author，並輸出作者 Person 節點。Service 節點已從首頁移除（名稱在頁面上看不到，會被「結構化資料名稱需與可見內容一致」的檢查扣分）；服務說明仍在 /ai/service.json。
+- 首頁（靜態 HTML 與前端）新增可見的作者署名行：「林裕彥（亞馬遜國家山岳協會領隊）整理｜更新日期｜關於協會與作者資歷」，與 /intro 相同格式。
+- 首頁 FAQPage 現在會讀兩個來源：(1) 前台按鈕首頁「下文」的「常見問題」；(2) 標題含「常見問題」的「首頁區塊」，每題一段，格式「Q：問題？／A：答案」。目前線上的「登山活動常見問題」屬於第二種，之前讀不到。/ai/faq.json 同步使用同一份資料。
+- 新增 /.well-known/ai.txt、/ai/summary.json、/ai/faq.json、/ai/service.json，路徑已加入 wrangler.jsonc 的 run_worker_first。
 - 所有回應加 X-Content-Type-Options、Referrer-Policy、Strict-Transport-Security（不含 includeSubDomains）。
-- 首頁 FAQPage 要出現，後台首頁「下文」需有標題「常見問題」，之後每題以空行分隔，問題以「？」結尾，至少兩題。
 
 # 亞馬遜國家山岳協會 (Amazon Alpine Association)
 

@@ -223,6 +223,9 @@ export interface CalendarActivity {
   enabled: boolean;
   sortOrder: number;
   sourceActivityId?: string; // 標記此筆是否由行程活動的內嵌式行程自動同步產生
+  image?: string;      // 活動專屬照片網址（選填）：寫入 Event 結構化資料的 image；沒填時改用對應行程頁的封面圖，再沒有才用全站預設圖
+  imageAlt?: string;   // 活動照片說明（選填，給後台備忘與日後前台顯示使用）
+  location?: string;   // 活動地點／登山口名稱（選填）：寫入 Event 結構化資料的 location；沒填時用對應行程頁的所屬國家公園，再沒有才用「台灣山區」
 }
 
 export interface PublicDataResponse {

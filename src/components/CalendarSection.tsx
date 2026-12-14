@@ -437,6 +437,7 @@ export const CalendarSection: React.FC<CalendarSectionProps> = ({ activities, lo
                           {act.startDate}
                           {act.endDate && act.endDate !== act.startDate ? ` ~ ${act.endDate}` : ''}
                         </span>
+                        {act.location && <span className="text-neutral-400">｜{act.location}</span>}
                       </div>
                     </div>
 

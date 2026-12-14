@@ -884,6 +884,9 @@ apiRouter.post('/admin/save-calendar-activity', requireAdmin, (req: Request, res
       days: days || 1,
       enabled: item.enabled ?? true,
       sortOrder: Number(item.sortOrder) || 0,
+      ...(/^(https?:\/\/|\/)/i.test(String(item.image || '').trim()) ? { image: String(item.image).trim() } : {}),
+      ...((item.imageAlt || '').trim() ? { imageAlt: String(item.imageAlt).trim().slice(0, 200) } : {}),
+      ...((item.location || '').trim() ? { location: String(item.location).trim().slice(0, 120) } : {}),
     };
 
     if (!Array.isArray(db.calendarActivities)) {

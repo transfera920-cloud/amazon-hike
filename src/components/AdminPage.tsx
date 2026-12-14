@@ -5075,6 +5075,66 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBack, onDataUpdated }) =
                   />
                 </div>
 
+                <div>
+                  <label className="block text-neutral-300 font-medium mb-1">
+                    活動地點／登山口 (選填，例如：雪山登山口、奇萊南華登山口)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={editingCalendarActivity.location || ''}
+                    onChange={(e) =>
+                      setEditingCalendarActivity({
+                        ...editingCalendarActivity,
+                        location: e.target.value,
+                      })
+                    }
+                    placeholder="沒填的話，搜尋引擎只會看到「台灣山區」或行程頁的所屬國家公園"
+                    className="w-full px-3 py-1.5 rounded bg-neutral-950 border border-neutral-700 text-neutral-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-neutral-300 font-medium mb-1">
+                    活動照片 (選填，搜尋結果與社群分享會用這張；沒填時自動使用對應行程頁的封面圖)
+                  </label>
+                  <input
+                    type="text"
+                    value={editingCalendarActivity.image || ''}
+                    onChange={(e) =>
+                      setEditingCalendarActivity({
+                        ...editingCalendarActivity,
+                        image: e.target.value,
+                      })
+                    }
+                    placeholder="貼上圖片網址，或按下方「上傳照片」"
+                    className="w-full px-3 py-1.5 rounded bg-neutral-950 border border-neutral-700 text-neutral-100 focus:outline-none focus:border-emerald-500 font-mono text-[11px]"
+                  />
+                  <ImageUploadButton
+                    token={token}
+                    value={editingCalendarActivity.image || ''}
+                    onUploaded={(url) =>
+                      setEditingCalendarActivity((prev) => (prev ? { ...prev, image: url } : prev))
+                    }
+                  />
+                  <label className="block text-neutral-300 font-medium mt-2 mb-1">
+                    照片說明 alt (建議填寫，寫出照片實際內容)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={editingCalendarActivity.imageAlt || ''}
+                    onChange={(e) =>
+                      setEditingCalendarActivity({
+                        ...editingCalendarActivity,
+                        imageAlt: e.target.value,
+                      })
+                    }
+                    placeholder="例如：隊員在奇萊北峰稜線上合影"
+                    className="w-full px-3 py-1.5 rounded bg-neutral-950 border border-neutral-700 text-neutral-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
                 <div className="flex items-center gap-6 pt-1">
                   <div>
                     <label className="block text-neutral-300 font-medium mb-1">

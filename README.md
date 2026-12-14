@@ -1,3 +1,9 @@
+## 首頁圖片與花絮更新（2026-12-14）
+- 行事曆活動（CalendarActivity）新增三個選填欄位：`image`（活動照片）、`imageAlt`（照片說明）、`location`（活動地點／登山口）。後台「活動行事曆管理」可填，照片可直接上傳（自動縮成 WebP）。
+- Event 結構化資料的 `image`：行事曆填的照片 → 對應行程頁的 ogImage／封面圖 → 全站預設圖。`location`：行事曆填的地點 → 對應行程頁的所屬國家公園 → 「台灣山區」。行程頁自動同步行事曆時，會保留後台手動填的照片與地點。
+- 首頁新增「最新活動花絮」區塊：取最近 3 支已啟用、有標題、可解析 YouTube ID 的影片（有日期的新到舊在前），只顯示縮圖，連到 /highlights。前台元件 `HomeHighlightsSection` 與 Worker 初始 HTML `buildHomeHighlightsHtml` 共用 `src/utils/homeHighlights.ts`。
+- 注意：首頁區塊的內容順序為 行事曆 → 最新活動花絮 → 首頁內容區塊。
+
 ## GEO 更新（2026-12-14，第二版）
 - 首頁 WebPage 補 name（用頁面上看得到的 H1 文字）、description、author，並輸出作者 Person 節點。Service 節點已從首頁移除（名稱在頁面上看不到，會被「結構化資料名稱需與可見內容一致」的檢查扣分）；服務說明仍在 /ai/service.json。
 - 首頁（靜態 HTML 與前端）新增可見的作者署名行：「林裕彥（亞馬遜國家山岳協會領隊）整理｜更新日期｜關於協會與作者資歷」，與 /intro 相同格式。

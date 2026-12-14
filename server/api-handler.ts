@@ -35,6 +35,13 @@ import { normalizeToolUrl } from '../src/utils/url.js';
 
 const ADMIN_SECRET_TOKEN = 'amazon-alpine-secure-token-2026';
 
+/** 活動照片網址：只接受 http(s) 或站內路徑，其餘一律當作沒填 */
+function cleanCalendarImage(raw: unknown): string {
+  const v = String(raw ?? '').trim();
+  if (!v || v.length > 600) return '';
+  return /^https?:\/\//i.test(v) || v.startsWith('/') ? v : '';
+}
+
 function jsonResponse(data: any, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -515,6 +522,9 @@ export async function handleApiRequest(
           enabled: item.enabled ?? true,
           sortOrder: Number(item.sortOrder) || 0,
           sourceActivityId: item.sourceActivityId || undefined,
+          ...(cleanCalendarImage(item.image) ? { image: cleanCalendarImage(item.image) } : {}),
+          ...((item.imageAlt || '').trim() ? { imageAlt: String(item.imageAlt).trim().slice(0, 200) } : {}),
+          ...((item.location || '').trim() ? { location: String(item.location).trim().slice(0, 120) } : {}),
         };
 
         if (!Array.isArray(db.calendarActivities)) {

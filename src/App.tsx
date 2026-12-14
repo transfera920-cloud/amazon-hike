@@ -3,6 +3,7 @@ import { Header } from './components/Header.js';
 import { Footer } from './components/Footer.js';
 import { CalendarSection } from './components/CalendarSection.js';
 import { HomeBlocksSection } from './components/HomeBlocksSection.js';
+import { HomeHighlightsSection } from './components/HomeHighlightsSection.js';
 import { NavButtonBlocksSection } from './components/NavButtonBlocksSection.js';
 import { findPageNavButton } from './utils/activitySeo.js';
 import { IntroView } from './components/IntroView.js';
@@ -667,6 +668,9 @@ export default function App() {
             introContent={pageText('/').intro}
             bottomContent={pageText('/').footer}
           />
+        )}
+        {!isUnknownPath && currentPath === '/' && (
+          <HomeHighlightsSection highlights={publicData.highlights} />
         )}
         {!isUnknownPath && currentPath === '/' && (
           <HomeBlocksSection blocks={publicData.homeBlocks} />

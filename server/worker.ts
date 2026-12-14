@@ -21,6 +21,7 @@ import {
 import type { NavButtonActivity } from '../src/types.js';
 import { getYouTubeVideoId, normalizeToolUrl, normalizeUrl, isInternalUrl } from '../src/utils/url.js';
 import { findTransferLink } from '../src/utils/transferLinks.js';
+import { pickLatestHighlights } from '../src/utils/homeHighlights.js';
 
 declare const HTMLRewriter: any;
 
@@ -873,7 +874,8 @@ async function buildHomeEvents(env: WorkerEnv): Promise<{ html: string; jsonLd: 
           const abs = toAbs(c.url);
           const name = escapeHtml(c.title.trim());
           const label = /^https?:\/\//i.test(abs) ? `<a href="${escapeHtml(abs)}">${name}</a>` : name;
-          return `<li>${label}（${range(c)}）</li>`;
+          const loc = (c.location || '').trim();
+          return `<li>${label}（${range(c)}${loc ? `｜${escapeHtml(loc)}` : ''}）</li>`;
         })
         .join('');
     const html =
@@ -882,8 +884,30 @@ async function buildHomeEvents(env: WorkerEnv): Promise<{ html: string; jsonLd: 
 
     if (upcoming.length === 0) return { html, jsonLd: '' };
 
+    // 活動照片與地點：優先用行事曆自己填的，其次用對應行程頁的封面圖／所屬國家公園，最後才是全站預設值
+    const allActs = (db.navButtonActivities || []).filter((a) => a.enabled);
+    const findSource = (c: { sourceActivityId?: string; url?: string }) => {
+      if (c.sourceActivityId) {
+        const hit = allActs.find((a) => a.id === c.sourceActivityId);
+        if (hit) return hit;
+      }
+      const path = toInternalPath(toAbs(c.url));
+      const slug = (path || '').split(/[?#]/)[0].split('/').filter(Boolean).pop()?.toLowerCase();
+      return slug ? allActs.find((a) => (a.slug || '').toLowerCase() === slug) : undefined;
+    };
+    const toAbsImage = (raw?: string): string => {
+      const v = (raw || '').trim();
+      if (/^https?:\/\//i.test(v)) return v;
+      if (v.startsWith('/')) return SITE_ORIGIN + v;
+      return '';
+    };
+
     const nodes = upcoming.map((c) => {
       const abs = toAbs(c.url);
+      const src = findSource(c);
+      const eventImage =
+        toAbsImage(c.image) || toAbsImage(src?.ogImage) || toAbsImage(src?.coverImage) || DEFAULT_OG_IMAGE;
+      const eventPlace = (c.location || '').trim() || (src?.nationalPark || '').trim() || '台灣山區';
       return {
         '@type': 'Event',
         name: c.title.trim(),
@@ -893,11 +917,11 @@ async function buildHomeEvents(env: WorkerEnv): Promise<{ html: string; jsonLd: 
         eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
         inLanguage: 'zh-TW',
         description: `${c.title.trim()}：亞馬遜國家山岳協會規劃的登山行程，日期 ${range(c)}。`,
-        image: [DEFAULT_OG_IMAGE],
-        // 行事曆資料目前沒有「地點」欄位；Google 活動結構化資料要求 location，先以國家層級地點補上
+        image: [eventImage],
+        // Google 活動結構化資料要求 location：優先用後台填的地點，其次行程頁的國家公園，最後才用國家層級的「台灣山區」
         location: {
           '@type': 'Place',
-          name: '台灣山區',
+          name: eventPlace,
           address: { '@type': 'PostalAddress', addressCountry: 'TW' },
         },
         organizer: { '@id': ORG_ID },
@@ -909,6 +933,28 @@ async function buildHomeEvents(env: WorkerEnv): Promise<{ html: string; jsonLd: 
   } catch (err) {
     console.error('Error building home events:', err);
     return { html: '', jsonLd: '' };
+  }
+}
+
+/**
+ * 首頁「最新活動花絮」初始 HTML：最近 3 支影片的縮圖＋標題，連到花絮頁。
+ * 與前台 HomeHighlightsSection 共用 pickLatestHighlights，內容一致；沒有可顯示的影片就回傳空字串。
+ */
+async function buildHomeHighlightsHtml(env: WorkerEnv): Promise<string> {
+  try {
+    const db = await loadDatabaseWorker(env);
+    const items = pickLatestHighlights(db.highlights);
+    if (items.length === 0) return '';
+    const lis = items
+      .map(
+        (h) =>
+          `<li><a href="/highlights"><img src="${escapeHtml(h.thumbnail)}" alt="${escapeHtml(h.title)}（活動花絮影片縮圖）" width="480" height="360" loading="lazy"><span>${escapeHtml(h.title)}</span></a>${h.uploadDate ? ` <time datetime="${h.uploadDate}">${h.uploadDate}</time>` : ''}</li>`
+      )
+      .join('');
+    return `<section><h2>最新活動花絮</h2><ul>${lis}</ul><p><a href="/highlights">看全部花絮</a></p></section>`;
+  } catch (err) {
+    console.error('Error building home highlights:', err);
+    return '';
   }
 }
 
@@ -2030,12 +2076,13 @@ ${activityUrls}
           // 不執行 JavaScript 的爬蟲與 AI 助理也讀得到。
           const pageText = await loadPageTextHtml(env, '/');
           const ev = await buildHomeEvents(env);
+          const homeHighlightsHtml = await buildHomeHighlightsHtml(env);
           const homeBlocksHtml = await buildHomeBlocksHtml(env);
           const homeLastmod = await getHomeLastmod(env);
           const homeFaqNode = await getHomeFaqNode(env);
           const rootHtml = buildHomeShellHtml(
             pageText.top + ev.html,
-            pageText.bottom + homeBlocksHtml,
+            pageText.bottom + homeHighlightsHtml + homeBlocksHtml,
             homeLastmod
           );
           return applyRouteMeta(
@@ -2210,10 +2257,12 @@ ${activityUrls}
               : { top: '', bottom: '' };
           let homeEventsHtml = '';
           let homeBlocksHtml = '';
+          let homeHighlightsHtml = '';
           if (normalizedPath === '/') {
             const ev = await buildHomeEvents(env);
             homeEventsHtml = ev.html;
             chapterJsonLd = withHomeWebPage(ev.jsonLd);
+            homeHighlightsHtml = await buildHomeHighlightsHtml(env);
             homeBlocksHtml = await buildHomeBlocksHtml(env);
           }
           // /surveys 補上麵包屑結構化資料
@@ -2230,7 +2279,7 @@ ${activityUrls}
             routeMeta.title,
             routeMeta.description,
             pageText.top + homeEventsHtml,
-            pageText.bottom + homeBlocksHtml
+            pageText.bottom + homeHighlightsHtml + homeBlocksHtml
           );
         }
 

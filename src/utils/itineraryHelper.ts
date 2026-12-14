@@ -221,6 +221,10 @@ export function buildCalendarActivityFromItinerary(
     enabled: Boolean(activity.enabled && itin.enabled),
     sortOrder: existing?.sortOrder ?? 0,
     sourceActivityId: activity.id,
+    // 保留後台手動填寫的照片與地點，行程重新同步時不被清掉
+    ...(existing?.image ? { image: existing.image } : {}),
+    ...(existing?.imageAlt ? { imageAlt: existing.imageAlt } : {}),
+    ...(existing?.location ? { location: existing.location } : {}),
   };
 }
 

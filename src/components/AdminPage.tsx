@@ -53,6 +53,7 @@ import {
 } from '../utils/activitySeo.js';
 import { PEAK_INTRO_PARAGRAPHS, isOnMobileBar, extractPeakNoAndName, isPeakTableButton } from '../utils/activitySeo.js';
 import { ImageUploadButton } from './ImageUploadButton.js';
+import { BackupPanel } from './BackupPanel.js';
 import { InsertImageButton } from './InsertImageButton.js';
 import { GpxUploadButton } from './GpxUploadButton.js';
 import InlineEditorPortal, { editSlotKey } from './InlineEditorPortal.js';
@@ -1207,6 +1208,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBack, onDataUpdated }) =
           <span>{statusMessage.text}</span>
         </div>
       )}
+
+      <BackupPanel token={token} />
 
       {/* Tab Navigation */}
       <div className="flex items-center border-b border-neutral-800 gap-1 overflow-x-auto text-xs font-medium mb-6">

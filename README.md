@@ -1,3 +1,13 @@
+## 資安與備份更新（2026-12-14）
+- 後台登入：程式碼裡不再有任何寫死的通行證或密碼。登入成功後發放有簽章、12 小時到期的通行證；簽章金鑰是 Cloudflare 環境變數 `ADMIN_TOKEN`（沒設就用 `ADMIN_PASSWORD`）。把 `ADMIN_TOKEN` 換成新字串，所有已登入的通行證立刻失效。
+- 登入防暴力破解：同一個 IP 連續輸錯 5 次，鎖定 15 分鐘；密碼比對改為固定時間比對。
+- 自動備份：每次儲存資料前，先把改動前的版本存進 KV（`backup_d_*` 每天一份保留 90 天、`backup_h_*` 每小時一份保留 7 天）；刪除、批次刪除、重設、批次匯入、還原之前另存 `backup_m_*` 快照（保留 90 天）。
+- 後台新增「備份與還原」面板：下載完整備份 JSON、從清單還原（還原前會先備份目前資料）。對應 API：`GET /api/admin/export`、`GET /api/admin/backups`、`POST /api/admin/restore-backup`。
+- 備份只含網站資料庫 JSON，**不含**上傳的圖片（KV `img_*`）與 GPX 檔，請自行保留原始檔。
+- 安全標頭新增 `X-Frame-Options: SAMEORIGIN` 與 `Permissions-Policy`。
+- 部署前必做：在 Cloudflare 設定 `ADMIN_PASSWORD`（新的長密碼）與 `ADMIN_TOKEN`（32 字元以上的隨機字串），兩者都用 Secret 類型。
+- 測試：`test-worker.ts` 新增 13 項（舊通行證／偽造／過期被拒、登入鎖定、自動備份、還原、匯出需登入），原有測試不受影響；測試檔內不再放任何看起來像真實密碼的字串。
+
 ## 首頁圖片與花絮更新（2026-12-14）
 - 行事曆活動（CalendarActivity）新增三個選填欄位：`image`（活動照片）、`imageAlt`（照片說明）、`location`（活動地點／登山口）。後台「活動行事曆管理」可填，照片可直接上傳（自動縮成 WebP）。
 - Event 結構化資料的 `image`：行事曆填的照片 → 對應行程頁的 ogImage／封面圖 → 全站預設圖。`location`：行事曆填的地點 → 對應行程頁的所屬國家公園 → 「台灣山區」。行程頁自動同步行事曆時，會保留後台手動填的照片與地點。

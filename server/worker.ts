@@ -2446,6 +2446,9 @@ function withSecurityHeaders(res: Response): Response {
   const headers = new Headers(res.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // 禁止被別的網站用 iframe 嵌入（防點擊劫持）；不開不需要的瀏覽器功能
+  headers.set('X-Frame-Options', 'SAMEORIGIN');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   // 子網域是其他獨立專案，所以不加 includeSubDomains 與 preload
   headers.set('Strict-Transport-Security', 'max-age=31536000');
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });

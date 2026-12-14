@@ -21,8 +21,14 @@ class MockKV {
     return val;
   }
 
-  async put(key: string, value: string) {
+  async put(key: string, value: string, _options?: unknown) {
     this.store.set(key, value);
+  }
+
+  async list(options?: { prefix?: string }) {
+    const prefix = options?.prefix || '';
+    const keys = [...this.store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name }));
+    return { keys, list_complete: true };
   }
 
   async delete(key: string) {
@@ -84,8 +90,8 @@ async function runTests() {
   const env = {
     ASSOCIATION_DB: mockKV,
     ASSETS: mockAssets,
-    ADMIN_TOKEN: 'amazon-alpine-secure-token-2026',
-    ADMIN_PASSWORD: 'yy661003',
+    ADMIN_TOKEN: 'test-only-signing-secret',
+    ADMIN_PASSWORD: 'test-only-password',
   };
 
   let allPassed = true;
@@ -368,7 +374,7 @@ async function runTests() {
       new Request('http://localhost/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: 'yy661003' }),
+        body: JSON.stringify({ password: 'test-only-password' }),
       }),
       env,
       {}
@@ -376,6 +382,124 @@ async function runTests() {
     const loginJson: any = await loginRes.json();
     assert(loginJson.success === true && loginJson.token, 'Admin login succeeded and issued token');
     const token = loginJson.token;
+
+    // 安全：舊的寫死通行證、亂編的通行證、過期的通行證都必須被拒絕
+    for (const [label, bad] of [
+      ['legacy hard-coded token', 'amazon-alpine-secure-token-2026'],
+      ['forged token', `${Math.floor(Date.now() / 1000) + 3600}.${'0'.repeat(64)}`],
+      ['expired token', `${Math.floor(Date.now() / 1000) - 10}.${'a'.repeat(64)}`],
+    ] as const) {
+      const r = await worker.fetch(
+        new Request('http://localhost/api/admin/data', { headers: { Authorization: `Bearer ${bad}` } }),
+        env,
+        {}
+      );
+      assert(r.status === 401, `admin API rejects ${label}`);
+    }
+
+    // 安全：連續輸錯密碼 5 次後鎖定登入
+    const lockHeaders = { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' };
+    for (let i = 0; i < 5; i++) {
+      await worker.fetch(
+        new Request('http://localhost/api/admin/login', {
+          method: 'POST',
+          headers: lockHeaders,
+          body: JSON.stringify({ password: 'wrong-password' }),
+        }),
+        env,
+        {}
+      );
+    }
+    const lockedRes = await worker.fetch(
+      new Request('http://localhost/api/admin/login', {
+        method: 'POST',
+        headers: lockHeaders,
+        body: JSON.stringify({ password: 'test-only-password' }),
+      }),
+      env,
+      {}
+    );
+    assert(lockedRes.status === 429, 'login is locked after 5 wrong passwords (even with the right one)');
+
+    // 備份：覆蓋前自動留存「改動前」版本，且可以還原
+    {
+      const bearer = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+      const saveCal = (title: string) =>
+        worker.fetch(
+          new Request('http://localhost/api/admin/save-calendar-activity', {
+            method: 'POST',
+            headers: bearer,
+            body: JSON.stringify({ id: 'cal_backup_test', title, startDate: '2030-01-01', url: '/backup-test/' }),
+          }),
+          env,
+          {}
+        );
+      await saveCal('備份測試版本一');
+      await saveCal('備份測試版本二');
+      const blRes = await worker.fetch(
+        new Request('http://localhost/api/admin/backups', { headers: { Authorization: `Bearer ${token}` } }),
+        env,
+        {}
+      );
+      const bl: any = await blRes.json();
+      assert(bl.success === true && bl.backups.some((b: any) => b.kind === 'daily'), 'automatic daily backup is created before the first write');
+      assert(bl.backups.some((b: any) => b.kind === 'hourly'), 'automatic hourly backup is created before the first write');
+
+      const readCal = async () => {
+        const r = await worker.fetch(
+          new Request('http://localhost/api/admin/data', { headers: { Authorization: `Bearer ${token}` } }),
+          env,
+          {}
+        );
+        const j: any = await r.json();
+        return (j.data.calendarActivities || []).some((c: any) => c.id === 'cal_backup_test');
+      };
+      assert((await readCal()) === true, 'test activity exists before restore');
+
+      const daily = bl.backups.find((b: any) => b.kind === 'daily');
+      const restoreRes = await worker.fetch(
+        new Request('http://localhost/api/admin/restore-backup', {
+          method: 'POST',
+          headers: bearer,
+          body: JSON.stringify({ key: daily.key }),
+        }),
+        env,
+        {}
+      );
+      assert(restoreRes.status === 200, 'restore-backup succeeds');
+      assert((await readCal()) === false, 'restore brings back the state from before the first write');
+
+      const afterRes = await worker.fetch(
+        new Request('http://localhost/api/admin/backups', { headers: { Authorization: `Bearer ${token}` } }),
+        env,
+        {}
+      );
+      const after: any = await afterRes.json();
+      assert(after.backups.some((b: any) => b.kind === 'manual' && b.label === 'before-restore'), 'restore keeps a snapshot of the pre-restore state');
+
+      const badRestore = await worker.fetch(
+        new Request('http://localhost/api/admin/restore-backup', {
+          method: 'POST',
+          headers: bearer,
+          body: JSON.stringify({ key: 'association_data' }),
+        }),
+        env,
+        {}
+      );
+      assert(badRestore.status === 400, 'restore-backup refuses keys that are not backups');
+
+      const exportRes = await worker.fetch(
+        new Request('http://localhost/api/admin/export', { headers: { Authorization: `Bearer ${token}` } }),
+        env,
+        {}
+      );
+      assert(
+        exportRes.status === 200 && (exportRes.headers.get('Content-Disposition') || '').includes('attachment'),
+        'export downloads the full database as a JSON attachment'
+      );
+      const noAuthExport = await worker.fetch(new Request('http://localhost/api/admin/export'), env, {});
+      assert(noAuthExport.status === 401, 'export requires admin login');
+    }
 
     // Test /api/admin/save-chapter updatedAt overwrite behavior
     {

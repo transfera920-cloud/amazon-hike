@@ -45,7 +45,8 @@ const PORT = 3000;
 app.use(express.json({ limit: '5mb' }));
 
 // Token-based authentication for Admin routes
-const ADMIN_SECRET_TOKEN = process.env.ADMIN_TOKEN || 'amazon-alpine-secure-token-2026';
+// 沒設定 ADMIN_TOKEN 時，每次啟動隨機產生一組（本機開發用，重啟後需重新登入）；程式碼裡不放任何固定通行證
+const ADMIN_SECRET_TOKEN = process.env.ADMIN_TOKEN || crypto.randomBytes(32).toString('hex');
 const ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '').trim();
 if (!ADMIN_PASSWORD) {
   console.warn('[Admin Auth] 尚未設定環境變數 ADMIN_PASSWORD，後台登入請求將被拒絕。');

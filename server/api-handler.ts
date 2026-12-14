@@ -2,6 +2,9 @@ import {
   loadDatabaseWorker,
   saveDatabaseWorker,
   formatPublicData,
+  createBackupSnapshot,
+  listBackups,
+  restoreBackup,
   WorkerEnv
 } from './db-kv.js';
 import type {
@@ -33,8 +36,6 @@ import {
 } from '../src/utils/itineraryHelper.js';
 import { normalizeToolUrl } from '../src/utils/url.js';
 
-const ADMIN_SECRET_TOKEN = 'amazon-alpine-secure-token-2026';
-
 /** 活動照片網址：只接受 http(s) 或站內路徑，其餘一律當作沒填 */
 function cleanCalendarImage(raw: unknown): string {
   const v = String(raw ?? '').trim();
@@ -57,12 +58,102 @@ function jsonResponse(data: any, status = 200): Response {
   });
 }
 
-function verifyAdmin(request: Request, env: WorkerEnv): boolean {
+/* ───────────────────────── 後台驗證 ─────────────────────────
+ * 登入成功後發一個「有期限、有簽章」的通行證（12 小時）：
+ *   格式  <到期時間秒>.<HMAC-SHA256 簽章>
+ * 簽章金鑰來自 Cloudflare 環境變數 ADMIN_TOKEN（沒設就退回用 ADMIN_PASSWORD）。
+ * 程式碼裡不再有任何寫死的通行證；把 ADMIN_TOKEN 換成新的字串，所有已登入的通行證立刻失效。
+ */
+const SESSION_TTL_SEC = 12 * 60 * 60;
+const LOGIN_MAX_FAILS = 5;
+const LOGIN_LOCK_SEC = 15 * 60;
+const textEncoder = new TextEncoder();
+const loginFailMemory = new Map<string, { count: number; resetAt: number }>();
+
+function getAuthSecret(env: WorkerEnv): string {
+  return (env.ADMIN_TOKEN || env.ADMIN_PASSWORD || '').trim();
+}
+
+async function hmacHex(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    textEncoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, textEncoder.encode(message));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** 比對兩段文字，不因為「前幾個字就不同」而提早結束，避免被用回應時間猜密碼 */
+function timingSafeEqual(a: string, b: string): boolean {
+  const ea = textEncoder.encode(a);
+  const eb = textEncoder.encode(b);
+  let diff = ea.length ^ eb.length;
+  const n = Math.max(ea.length, eb.length);
+  for (let i = 0; i < n; i++) diff |= (ea[i] ?? 0) ^ (eb[i] ?? 0);
+  return diff === 0;
+}
+
+async function issueSessionToken(env: WorkerEnv): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
+  const sig = await hmacHex(getAuthSecret(env), `admin-session:${exp}`);
+  return `${exp}.${sig}`;
+}
+
+async function verifyAdmin(request: Request, env: WorkerEnv): Promise<boolean> {
+  const secret = getAuthSecret(env);
+  if (!secret) return false;
   const authHeader = request.headers.get('Authorization') || '';
   if (!authHeader.startsWith('Bearer ')) return false;
-  const token = authHeader.substring(7);
-  const expected = env.ADMIN_TOKEN || ADMIN_SECRET_TOKEN;
-  return token === expected;
+  const token = authHeader.substring(7).trim();
+  const dot = token.indexOf('.');
+  if (dot <= 0) return false;
+  const exp = Number(token.slice(0, dot));
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+  const expected = await hmacHex(secret, `admin-session:${exp}`);
+  return timingSafeEqual(token.slice(dot + 1), expected);
+}
+
+function clientIp(request: Request): string {
+  return request.headers.get('CF-Connecting-IP') || 'unknown';
+}
+
+async function getLoginFails(env: WorkerEnv, ip: string): Promise<number> {
+  if (env.ASSOCIATION_DB) {
+    try {
+      const v = await env.ASSOCIATION_DB.get(`rl_login_${ip}`, 'text');
+      return v ? parseInt(v, 10) || 0 : 0;
+    } catch {
+      // 讀不到就退回記憶體計數
+    }
+  }
+  const m = loginFailMemory.get(ip);
+  return m && m.resetAt > Date.now() ? m.count : 0;
+}
+
+async function addLoginFail(env: WorkerEnv, ip: string, current: number): Promise<void> {
+  const next = current + 1;
+  loginFailMemory.set(ip, { count: next, resetAt: Date.now() + LOGIN_LOCK_SEC * 1000 });
+  if (env.ASSOCIATION_DB) {
+    try {
+      await env.ASSOCIATION_DB.put(`rl_login_${ip}`, String(next), { expirationTtl: LOGIN_LOCK_SEC });
+    } catch {
+      // 記憶體計數仍然有效
+    }
+  }
+}
+
+async function clearLoginFails(env: WorkerEnv, ip: string): Promise<void> {
+  loginFailMemory.delete(ip);
+  if (env.ASSOCIATION_DB) {
+    try {
+      await env.ASSOCIATION_DB.delete(`rl_login_${ip}`);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export async function handleApiRequest(
@@ -220,10 +311,20 @@ export async function handleApiRequest(
           console.warn('[Admin Auth] 尚未設定環境變數 ADMIN_PASSWORD，拒絕後台登入請求。');
           return jsonResponse({ error: '系統尚未設定後台管理密碼 (ADMIN_PASSWORD)，請先設定環境變數' }, 500);
         }
-        if (pwd === expectedPwd) {
-          const token = env.ADMIN_TOKEN || ADMIN_SECRET_TOKEN;
+        if (String(pwd).length > 200) {
+          return jsonResponse({ error: '管理員認證密碼不符' }, 401);
+        }
+        const ip = clientIp(request);
+        const fails = await getLoginFails(env, ip);
+        if (fails >= LOGIN_MAX_FAILS) {
+          return jsonResponse({ error: '嘗試次數過多，請 15 分鐘後再試' }, 429);
+        }
+        if (timingSafeEqual(String(pwd), expectedPwd)) {
+          await clearLoginFails(env, ip);
+          const token = await issueSessionToken(env);
           return jsonResponse({ success: true, token });
         }
+        await addLoginFail(env, ip, fails);
         return jsonResponse({ error: '管理員認證密碼不符' }, 401);
       } catch {
         return jsonResponse({ error: '無效的請求內容' }, 400);
@@ -231,8 +332,47 @@ export async function handleApiRequest(
     }
 
     // Require Auth for all other admin routes
-    if (!verifyAdmin(request, env)) {
+    if (!(await verifyAdmin(request, env))) {
       return jsonResponse({ error: '未授權存取：請先登入後台管理系統' }, 401);
+    }
+
+    // GET /api/admin/export：下載完整網站資料（JSON）。不含上傳的圖片與 GPX 檔。
+    if (path === '/api/admin/export' && method === 'GET') {
+      try {
+        const db = await loadDatabaseWorker(env);
+        const day = new Date().toISOString().slice(0, 10);
+        return new Response(JSON.stringify(db, null, 2), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Content-Disposition': `attachment; filename="amazon-hike-backup-${day}.json"`,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      } catch (err: any) {
+        return jsonResponse({ error: err.message }, 500);
+      }
+    }
+
+    // GET /api/admin/backups：列出可還原的備份
+    if (path === '/api/admin/backups' && method === 'GET') {
+      try {
+        return jsonResponse({ success: true, backups: await listBackups(env) });
+      } catch (err: any) {
+        return jsonResponse({ error: err.message }, 500);
+      }
+    }
+
+    // POST /api/admin/restore-backup  { key }
+    if (path === '/api/admin/restore-backup' && method === 'POST') {
+      try {
+        const body: any = await request.json().catch(() => ({}));
+        await restoreBackup(env, String(body?.key || ''));
+        return jsonResponse({ success: true });
+      } catch (err: any) {
+        return jsonResponse({ error: err.message || '還原失敗' }, 400);
+      }
     }
 
     // POST /api/admin/upload-image
@@ -823,6 +963,7 @@ export async function handleApiRequest(
         }
 
         const result = processBatchImportActivities(db.navButtonActivities, navButtonId, items, true);
+        await createBackupSnapshot(env, 'before-import');
         await saveDatabaseWorker(db, env);
         return jsonResponse({ success: true, ...result });
       } catch (err: any) {
@@ -848,6 +989,7 @@ export async function handleApiRequest(
         const targetIds = new Set(targets.map((a) => String(a.id)));
         db.navButtonActivities = all.filter((a) => !targetIds.has(String(a.id)));
 
+        await createBackupSnapshot(env, 'before-batch-delete');
         await saveDatabaseWorker(db, env);
         return jsonResponse({ success: true, deleted: targets.length });
       } catch (err: any) {
@@ -870,6 +1012,7 @@ export async function handleApiRequest(
           { id: 'btn_policies', title: '政策與條款', url: '/policies', isExternal: false, enabled: true, sortOrder: 7 },
           { id: 'btn_routes', title: '行程總表', url: 'https://amazon-data.ai.studio/routes', isExternal: true, enabled: true, sortOrder: 8 },
         ];
+        await createBackupSnapshot(env, 'before-reset-nav');
         await saveDatabaseWorker(db, env);
         return jsonResponse({ success: true, navButtons: db.navButtons });
       } catch (err: any) {
@@ -1056,6 +1199,7 @@ export async function handleApiRequest(
           return jsonResponse({ error: `未知的資料類別: ${type}` }, 400);
         }
 
+        await createBackupSnapshot(env, `before-delete-${normType}`);
         await saveDatabaseWorker(db, env);
         return jsonResponse({ success: true });
       } catch (err: any) {

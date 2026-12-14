@@ -15,9 +15,14 @@ export interface KVNamespaceLike {
   put(
     key: string,
     value: string | ArrayBuffer,
-    options?: { metadata?: Record<string, unknown> }
+    options?: { metadata?: Record<string, unknown>; expirationTtl?: number }
   ): Promise<void>;
   delete(key: string): Promise<void>;
+  list?(options?: {
+    prefix?: string;
+    limit?: number;
+    cursor?: string;
+  }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
 }
 
 export interface WorkerEnv {
@@ -228,6 +233,8 @@ export async function saveDatabaseWorker(data: AssociationDatabase, env?: Worker
   memoryWorkerDb = data;
 
   if (isKVBound(env)) {
+    // 覆蓋之前先把「改動前」的版本留一份（每天一份、每小時一份），寫壞了還能還原
+    await snapshotBeforeWrite(env);
     try {
       await env.ASSOCIATION_DB.put(KV_KEY, JSON.stringify(data, null, 2));
       console.log('✅ [Cloudflare KV] 成功直通寫入 Cloudflare KV (key: association_data)');
@@ -291,4 +298,114 @@ export function formatPublicData(db: AssociationDatabase): PublicDataResponse {
       .filter((a) => a.enabled)
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
   };
+}
+
+
+/* ───────────────────────── 自動備份與還原 ─────────────────────────
+ * 備份存在同一個 KV 命名空間，鍵名以 backup_ 開頭：
+ *   backup_d_YYYYMMDD            每天第一次修改前的狀態（保留 90 天）
+ *   backup_h_YYYYMMDDTHH         每小時第一次修改前的狀態（保留 7 天）
+ *   backup_m_YYYYMMDDTHHMMSSZ_*  刪除、重設、匯入、還原之前的手動快照（保留 90 天）
+ * 時間一律為 UTC。備份只包含網站資料庫 JSON，不含上傳的圖片與 GPX 檔。
+ */
+const DAY_SEC = 24 * 60 * 60;
+const BACKUP_KEY_RE = /^backup_(d_\d{8}|h_\d{8}T\d{2}|m_\d{8}T\d{6}Z_[a-z0-9-]{1,40})$/;
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function utcParts(d: Date) {
+  const ymd = `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}`;
+  const hh = pad2(d.getUTCHours());
+  const hms = `${hh}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}`;
+  return { ymd, hh, hms };
+}
+
+async function snapshotBeforeWrite(env: WorkerEnv & { ASSOCIATION_DB: KVNamespaceLike }): Promise<void> {
+  try {
+    const prev = await env.ASSOCIATION_DB.get(KV_KEY, 'text');
+    if (!prev) return;
+    const p = utcParts(new Date());
+    const targets: Array<[string, number]> = [
+      [`backup_d_${p.ymd}`, 90 * DAY_SEC],
+      [`backup_h_${p.ymd}T${p.hh}`, 7 * DAY_SEC],
+    ];
+    for (const [key, ttl] of targets) {
+      const exists = await env.ASSOCIATION_DB.get(key, 'text');
+      if (!exists) await env.ASSOCIATION_DB.put(key, prev, { expirationTtl: ttl });
+    }
+  } catch (err) {
+    // 備份失敗不能擋住正常儲存
+    console.warn('⚠️ [Backup] 自動備份失敗，仍繼續儲存:', err);
+  }
+}
+
+/** 做一份手動快照（刪除／重設／匯入／還原之前呼叫）。失敗不丟錯，回傳 null。 */
+export async function createBackupSnapshot(env: WorkerEnv | undefined, label: string): Promise<string | null> {
+  if (!isKVBound(env)) return null;
+  try {
+    const prev = await env.ASSOCIATION_DB.get(KV_KEY, 'text');
+    if (!prev) return null;
+    const safeLabel = (label || 'manual').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').slice(0, 40) || 'manual';
+    const p = utcParts(new Date());
+    const key = `backup_m_${p.ymd}T${p.hms}Z_${safeLabel}`;
+    await env.ASSOCIATION_DB.put(key, prev, { expirationTtl: 90 * DAY_SEC });
+    return key;
+  } catch (err) {
+    console.warn('⚠️ [Backup] 建立快照失敗:', err);
+    return null;
+  }
+}
+
+export interface BackupInfo {
+  key: string;
+  kind: 'daily' | 'hourly' | 'manual';
+  label: string;
+  iso: string; // UTC 時間（ISO 格式）
+}
+
+function describeBackup(key: string): BackupInfo | null {
+  let m = key.match(/^backup_d_(\d{4})(\d{2})(\d{2})$/);
+  if (m) return { key, kind: 'daily', label: '當天第一次修改前', iso: `${m[1]}-${m[2]}-${m[3]}T00:00:00Z` };
+  m = key.match(/^backup_h_(\d{4})(\d{2})(\d{2})T(\d{2})$/);
+  if (m) return { key, kind: 'hourly', label: '該小時第一次修改前', iso: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:00:00Z` };
+  m = key.match(/^backup_m_(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z_([a-z0-9-]+)$/);
+  if (m) return { key, kind: 'manual', label: m[7], iso: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z` };
+  return null;
+}
+
+/** 列出所有備份，新的在前。 */
+export async function listBackups(env: WorkerEnv | undefined): Promise<BackupInfo[]> {
+  if (!isKVBound(env) || typeof env.ASSOCIATION_DB.list !== 'function') return [];
+  const out: BackupInfo[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 5; page++) {
+    const res = await env.ASSOCIATION_DB.list({ prefix: 'backup_', limit: 1000, cursor });
+    for (const k of res.keys) {
+      const info = describeBackup(k.name);
+      if (info) out.push(info);
+    }
+    if (res.list_complete || !res.cursor) break;
+    cursor = res.cursor;
+  }
+  return out.sort((a, b) => b.iso.localeCompare(a.iso));
+}
+
+/** 還原指定備份。還原前會先把目前的資料再備份一份，所以還原也能反悔。 */
+export async function restoreBackup(env: WorkerEnv | undefined, key: string): Promise<void> {
+  if (!isKVBound(env)) throw new Error('尚未綁定 Cloudflare KV，無法還原');
+  if (!BACKUP_KEY_RE.test(key)) throw new Error('備份編號格式不正確');
+  const text = await env.ASSOCIATION_DB.get(key, 'text');
+  if (!text) throw new Error('找不到這份備份（可能已超過保留期限）');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('這份備份的內容無法讀取');
+  }
+  if (!isValidDatabase(parsed)) throw new Error('這份備份的資料結構不完整，已拒絕還原');
+  await createBackupSnapshot(env, 'before-restore');
+  await env.ASSOCIATION_DB.put(KV_KEY, JSON.stringify(parsed, null, 2));
+  memoryWorkerDb = parsed;
 }

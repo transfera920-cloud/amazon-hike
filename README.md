@@ -1,3 +1,9 @@
+## GEO 更新（2026-12-14）
+- 首頁 WebPage 補 name、description、author，並輸出作者 Person 與「登山行程服務」Service 節點（沒有價格與名額欄位，所以不輸出 Offer）。
+- 新增 /.well-known/ai.txt、/ai/summary.json、/ai/faq.json（與首頁「常見問題」同步）、/ai/service.json，路徑已加入 wrangler.jsonc 的 run_worker_first。
+- 所有回應加 X-Content-Type-Options、Referrer-Policy、Strict-Transport-Security（不含 includeSubDomains）。
+- 首頁 FAQPage 要出現，後台首頁「下文」需有標題「常見問題」，之後每題以空行分隔，問題以「？」結尾，至少兩題。
+
 # 亞馬遜國家山岳協會 (Amazon Alpine Association)
 
 ## 專案簡介

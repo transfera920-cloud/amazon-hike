@@ -909,6 +909,19 @@ async function buildHomeEvents(env: WorkerEnv): Promise<{ html: string; jsonLd: 
 }
 
 /** 首頁專屬的 WebPage 節點（原本寫在 index.html，導致所有頁面都宣稱自己是首頁） */
+/** 協會提供的服務：登山行程。目前行事曆資料沒有價格與名額欄位，所以不輸出 Offer，也不編造價格。 */
+const HIKING_TRIP_SERVICE_NODE = {
+  '@type': 'Service',
+  '@id': `${SITE_ORIGIN}/#service-hiking-trips`,
+  name: '登山行程服務',
+  serviceType: '登山行程',
+  description: '亞馬遜國家山岳協會規劃的台灣百岳與高山登山行程，日期與內容以活動行事曆為準。',
+  url: `${SITE_ORIGIN}/`,
+  provider: { '@id': ORG_ID },
+  areaServed: { '@type': 'Country', name: '台灣' },
+  termsOfService: `${SITE_ORIGIN}/policies`,
+};
+
 const HOME_WEBPAGE_NODE = {
   '@type': 'WebPage',
   '@id': `${SITE_ORIGIN}/#webpage`,
@@ -935,13 +948,17 @@ function withHomeWebPage(existing?: string, opts: { dateModified?: string; faqNo
       nodes = [];
     }
   }
+  const homeMeta = ROUTE_META_MAP['/'];
   const pageNode = {
     ...HOME_WEBPAGE_NODE,
+    name: homeMeta.title,
+    description: homeMeta.description,
+    author: { '@id': AUTHOR_ID },
     publisher: { '@id': ORG_ID },
     ...(opts.dateModified ? { dateModified: opts.dateModified } : {}),
   };
   const extra = opts.faqNode ? [opts.faqNode] : [];
-  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [pageNode, ...nodes, ...extra] }).replace(/</g, '\\u003c');
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [pageNode, AUTHOR_PERSON, HIKING_TRIP_SERVICE_NODE, ...nodes, ...extra] }).replace(/</g, '\\u003c');
 }
 
 /**
@@ -1440,7 +1457,7 @@ async function buildLlmsTxt(env: WorkerEnv): Promise<string> {
   return lines.join('\n');
 }
 
-export default {
+const workerHandler = {
   async fetch(request: Request, env: WorkerEnv, ctx: any): Promise<Response> {
     const url = new URL(request.url);
     const pathname = url.pathname;
@@ -1448,6 +1465,16 @@ export default {
     // 1. All /api/* requests are handled strictly by the API Handler
     if (pathname.startsWith('/api/') || pathname === '/api') {
       return handleApiRequest(request, env, url);
+    }
+
+    // 1-1. AI 助理用的說明檔：內容只取自 llms.txt 與首頁結構化資料已有的事實
+    if (
+      pathname === '/.well-known/ai.txt' ||
+      pathname === '/ai/summary.json' ||
+      pathname === '/ai/faq.json' ||
+      pathname === '/ai/service.json'
+    ) {
+      return buildAiFileResponse(pathname, env);
     }
 
     // 2. SEO Endpoints: robots.txt and sitemap.xml
@@ -2242,5 +2269,143 @@ ${activityUrls}
       status: 200,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
+  },
+};
+
+/* ───────────────────────── AI 說明檔 ───────────────────────── */
+
+const AI_FILE_FACTS = {
+  name: '亞馬遜國家山岳協會',
+  alternateName: 'Amazon Alpine Association',
+  url: SITE_ORIGIN + '/',
+  type: '依法立案的社團法人',
+  registrationNumber: '台內團自第1130008137號',
+  taxId: '80050337',
+  foundingDate: '2024-02-09',
+  purpose: '提倡全民運動、鍛鍊強健體魄、培養互助團隊精神，以及接觸大自然與山林相關知識及技能。',
+  language: 'zh-TW',
+  contact: {
+    line: 'https://lin.ee/TJJLV36',
+    phone: '+886-972-573-495',
+    email: 'yy661003@gmail.com',
+  },
+  officialAccounts: [
+    'https://www.youtube.com/@amazonhike',
+    'https://www.facebook.com/groups/amazonhike',
+    'https://lin.ee/TJJLV36',
+  ],
+  attribution: '引用本站內容時，請註明來源「亞馬遜國家山岳協會 amazon-hike.com」',
+};
+
+async function buildAiFileResponse(pathname: string, env: WorkerEnv): Promise<Response> {
+  const jsonHeaders = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'public, max-age=3600',
+  };
+  if (pathname === '/.well-known/ai.txt') {
+    const body = [
+      '# 亞馬遜國家山岳協會 amazon-hike.com',
+      '# 本站公開內容歡迎搜尋引擎與 AI 助理讀取、引用；後台與 API 不開放。',
+      '',
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /admin',
+      'Disallow: /api/admin/',
+      '',
+      `Attribution: ${AI_FILE_FACTS.attribution}`,
+      `Contact: ${AI_FILE_FACTS.contact.email}`,
+      `LLMs: ${SITE_ORIGIN}/llms.txt`,
+      `Summary: ${SITE_ORIGIN}/ai/summary.json`,
+      `FAQ: ${SITE_ORIGIN}/ai/faq.json`,
+      `Service: ${SITE_ORIGIN}/ai/service.json`,
+      `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
+      '',
+    ].join('\n');
+    return new Response(body, {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+    });
+  }
+  if (pathname === '/ai/summary.json') {
+    return new Response(
+      JSON.stringify(
+        {
+          ...AI_FILE_FACTS,
+          description: '提供登山活動行事曆、台灣百岳與高山行程、登山入門教學、登山工具、出團須知與活動花絮。',
+          mainPages: {
+            calendar: SITE_ORIGIN + '/',
+            about: SITE_ORIGIN + '/about/',
+            intro: SITE_ORIGIN + '/intro',
+            tools: SITE_ORIGIN + '/tools',
+            policies: SITE_ORIGIN + '/policies',
+            rules: SITE_ORIGIN + '/rules/',
+          },
+          llmsTxt: SITE_ORIGIN + '/llms.txt',
+        },
+        null,
+        2
+      ),
+      { headers: jsonHeaders }
+    );
+  }
+  if (pathname === '/ai/faq.json') {
+    const node = (await getHomeFaqNode(env)) as
+      | { mainEntity?: { name: string; acceptedAnswer: { text: string } }[] }
+      | undefined;
+    const items = (node?.mainEntity || []).map((q) => ({ question: q.name, answer: q.acceptedAnswer.text }));
+    return new Response(
+      JSON.stringify({ site: SITE_ORIGIN + '/', inLanguage: 'zh-TW', source: '首頁「常見問題」', faq: items }, null, 2),
+      { headers: jsonHeaders }
+    );
+  }
+  // /ai/service.json：只列 llms.txt 已經寫的服務，不含價格與報名方式
+  return new Response(
+    JSON.stringify(
+      {
+        provider: AI_FILE_FACTS.name,
+        url: AI_FILE_FACTS.url,
+        areaServed: '台灣',
+        services: [
+          { name: '登山行程', description: '台灣百岳與高山登山行程，日期與內容以活動行事曆為準。', url: SITE_ORIGIN + '/' },
+          { name: '登山入門教學', description: '由協會領隊撰寫的登山入門教材。', url: SITE_ORIGIN + '/intro' },
+          { name: '登山工具與氣象服務', description: '登山相關的線上工具。', url: SITE_ORIGIN + '/tools' },
+          { name: '出團須知', description: '出團前的規定說明，含退費與取消規定。', url: SITE_ORIGIN + '/rules/' },
+        ],
+        policies: {
+          terms: SITE_ORIGIN + '/policies',
+          refund: SITE_ORIGIN + '/rules/refund/',
+        },
+        relatedBrands: [
+          {
+            name: '亞馬遜高山接駁',
+            description: '獨立品牌的登山口包車接送，報價以接駁站為準。',
+            url: 'https://transfer.amazon-hike.com/',
+          },
+        ],
+        contact: AI_FILE_FACTS.contact,
+      },
+      null,
+      2
+    ),
+    { headers: jsonHeaders }
+  );
+}
+
+/* ───────────────────────── 安全標頭 ───────────────────────── */
+
+function withSecurityHeaders(res: Response): Response {
+  // 轉址、Upgrade 等特殊回應不處理
+  if (res.status === 101) return res;
+  const headers = new Headers(res.headers);
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // 子網域是其他獨立專案，所以不加 includeSubDomains 與 preload
+  headers.set('Strict-Transport-Security', 'max-age=31536000');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+export default {
+  async fetch(request: Request, env: WorkerEnv, ctx: any): Promise<Response> {
+    const res = await workerHandler.fetch(request, env, ctx);
+    return withSecurityHeaders(res);
   },
 };

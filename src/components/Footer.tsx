@@ -86,6 +86,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             LINE 官方諮詢
           </a>
         </div>
+        <p className="max-w-2xl text-[11px] leading-relaxed text-neutral-500">
+          © {new Date().getFullYear()} 亞馬遜國家山岳協會。本站文字、照片與影片之著作權屬本協會或原作者所有，未經書面同意請勿轉載或作商業使用；合理引用請註明出處並附上連結。詳見
+          <a
+            href="/policies"
+            onClick={(e) => handleClick(e, '/policies')}
+            className="ml-0.5 underline underline-offset-2 hover:text-emerald-300 transition-colors"
+          >
+            政策與條款
+          </a>
+          。
+        </p>
       </div>
     </footer>
   );

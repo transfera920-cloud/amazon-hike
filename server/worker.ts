@@ -62,6 +62,7 @@ const SITE_NAV_LINKS = [
   { href: '/highlights', text: '活動花絮' },
   { href: '/surveys', text: '問卷調查' },
   { href: '/policies', text: '政策與條款' },
+  { href: '/rules/', text: '出團須知' },
   { href: '/about/', text: '關於協會' },
 ];
 

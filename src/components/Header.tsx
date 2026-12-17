@@ -103,6 +103,10 @@ export const Header: React.FC<HeaderProps> = ({ currentPath, onNavigate, surveyU
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return;
     }
+    // /rules/、/about/ 是靜態頁（不是 SPA 路由），交給瀏覽器整頁載入
+    if (/^\/(rules|about)(\/|$)/.test(path)) {
+      return;
+    }
     e.preventDefault();
     setMobileMenuOpen(false);
     setContactOpen(false);

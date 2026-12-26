@@ -1,4 +1,5 @@
 import React from 'react';
+import { cleanBackendText } from '../data/homeContent.js';
 
 /** 允許站內連結（/ 開頭）、http/https 網址、電話（tel:+886...）與電子郵件（mailto:）；擋掉 javascript: 等危險寫法 */
 export function isSafePageTextHref(href: string): boolean {
@@ -116,7 +117,7 @@ interface PageTextBlockProps {
  * 文字同時由 Worker 注入原始 HTML，搜尋引擎不必執行 JavaScript 就能讀到。
  */
 export const PageTextBlock: React.FC<PageTextBlockProps> = ({ text, position }) => {
-  const paragraphs = (text || '')
+  const paragraphs = cleanBackendText(text || '')
     .replace(/\r\n?/g, '\n')
     .split(/\n\s*\n/)
     .map((p) => p.trim())

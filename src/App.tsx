@@ -8,6 +8,7 @@ import { NavButtonBlocksSection } from './components/NavButtonBlocksSection.js';
 import { findPageNavButton } from './utils/activitySeo.js';
 import { IntroView } from './components/IntroView.js';
 import { INTRO_TITLE, INTRO_DESCRIPTION } from './data/introContent.js';
+import { HOME_TITLE, HOME_DESCRIPTION, HOME_EDUCATION_HEADING, HOME_EDUCATION_PARAGRAPHS, HOME_EDUCATION_LINKS, cleanBackendText, ensureHomeRefundFaq } from './data/homeContent.js';
 import { ChapterView } from './components/ChapterView.js';
 import { ToolsView } from './components/ToolsView.js';
 import { HighlightsView } from './components/HighlightsView.js';
@@ -195,7 +196,9 @@ export default function App() {
   // 各頁面的「上文／下文」：取自後台「前台導覽按鈕」的導讀內容與下方說明
   const pageText = (path: string): { intro: string; footer: string } => {
     const btn = findPageNavButton<NavButtonItem>(publicData.navButtons, path);
-    return { intro: btn?.introContent || '', footer: btn?.footerContent || '' };
+    const intro = cleanBackendText(btn?.introContent || '');
+    const footer = path === '/' ? ensureHomeRefundFaq(btn?.footerContent || '') : cleanBackendText(btn?.footerContent || '');
+    return { intro, footer };
   };
 
   // 固定頁面（/intro、/tools…）所屬的前台按鈕 id，用來顯示該按鈕的「區塊管理」內容
@@ -391,8 +394,8 @@ export default function App() {
 
     const seoMap: Record<string, { title: string; description: string }> = {
       '/': {
-        title: '亞馬遜國家山岳協會｜登山活動行事曆、百岳行程與登山教學',
-        description: '想找適合自己的登山活動嗎？這裡整理了亞馬遜國家山岳協會（Amazon Alpine Association）近期的活動行事曆、台灣百岳行程介紹與登山入門教學，也提供行前準備與安全小提醒，陪您安心踏出第一步。',
+        title: HOME_TITLE,
+        description: HOME_DESCRIPTION,
       },
       '/intro': {
         title: INTRO_TITLE,
@@ -675,6 +678,28 @@ export default function App() {
         )}
         {!isUnknownPath && currentPath === '/' && (
           <HomeBlocksSection blocks={publicData.homeBlocks} />
+        )}
+        {!isUnknownPath && currentPath === '/' && (
+          <section className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-12" aria-label="登山教育">
+            <div className="border-t border-neutral-800 pt-8">
+              <h2 className="text-lg sm:text-xl font-bold text-neutral-100 mb-4">{HOME_EDUCATION_HEADING}</h2>
+              <div className="space-y-3 text-sm sm:text-base leading-relaxed text-neutral-300">
+                {HOME_EDUCATION_PARAGRAPHS.map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+                <p>
+                  延伸閱讀：
+                  {HOME_EDUCATION_LINKS.map((l, i) => (
+                    <React.Fragment key={l.href}>
+                      {i > 0 && '、'}
+                      <a href={l.href} className="text-emerald-400 underline underline-offset-2 hover:text-emerald-300">{l.text}</a>
+                    </React.Fragment>
+                  ))}
+                  。
+                </p>
+              </div>
+            </div>
+          </section>
         )}
 
         {/* 登山入門 獨立專區 */}

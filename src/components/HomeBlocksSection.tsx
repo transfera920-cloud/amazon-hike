@@ -1,6 +1,7 @@
 import React from 'react';
 import type { HomeBlockItem } from '../types.js';
 import { renderLinkedText, renderParagraph } from './PageTextBlock.js';
+import { cleanBackendText, ensureHomeRefundFaq } from '../data/homeContent.js';
 
 interface HomeBlocksSectionProps {
   blocks?: HomeBlockItem[];
@@ -30,14 +31,14 @@ export const HomeBlocksSection: React.FC<HomeBlocksSectionProps> = ({ blocks }) 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-12" data-home-blocks>
       {list.map((block) => {
-        const paragraphs = block.content
+        const paragraphs = ensureHomeRefundFaq(block.content)
           .replace(/\r\n?/g, '\n')
           .split(/\n\s*\n/)
           .map((p) => p.trim())
           .filter(Boolean);
         return (
           <section key={block.id} className="border-t border-neutral-800 pt-8 mt-8 first:mt-0">
-            <h2 className="text-lg sm:text-xl font-bold text-neutral-100 mb-4">{block.title}</h2>
+            <h2 className="text-lg sm:text-xl font-bold text-neutral-100 mb-4">{cleanBackendText(block.title)}</h2>
             <div className="space-y-3 text-sm sm:text-base leading-relaxed text-neutral-300">
               {paragraphs.map((p, i) => (
                 renderParagraph(p, i, { className: "whitespace-pre-line", levelOffset: 1 })

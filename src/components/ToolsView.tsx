@@ -5,6 +5,7 @@ import type { ToolItem } from '../types.js';
 import { normalizeToolUrl, isInternalUrl } from '../utils/url.js';
 import { TOOL_TOC_GROUPS, TOOL_TOC_OTHER, toolRef, splitLeadAndRest } from '../utils/tocGroups.js';
 import { TocNav, type TocEntry } from './TocNav.js';
+import { cleanBackendText } from '../data/homeContent.js';
 
 interface ToolsViewProps {
   tools: ToolItem[];
@@ -97,7 +98,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ tools, onBack, introConten
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <h2 className="text-base font-bold text-neutral-100 group-hover:text-emerald-400 transition-colors">
-                      {tool.title}
+                      {cleanBackendText(tool.title)}
                     </h2>
                     {internal ? (
                       <ArrowRight size={14} className="text-neutral-500 group-hover:text-emerald-400 shrink-0 mt-1 transition-colors" />
@@ -107,7 +108,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ tools, onBack, introConten
                   </div>
                   {tool.description && (
                     <p className="text-xs sm:text-sm text-neutral-400 mt-2 leading-relaxed">
-                      {tool.description}
+                      {cleanBackendText(tool.description)}
                     </p>
                   )}
                 </div>

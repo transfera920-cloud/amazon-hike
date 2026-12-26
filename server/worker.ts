@@ -23,6 +23,7 @@ import { getYouTubeVideoId, normalizeToolUrl, normalizeUrl, isInternalUrl } from
 import { findTransferLink } from '../src/utils/transferLinks.js';
 import { pickLatestHighlights } from '../src/utils/homeHighlights.js';
 import { INTRO_TITLE, INTRO_DESCRIPTION, INTRO_SUMMARY, INTRO_EDUCATION_HEADING, INTRO_EDUCATION_PARAGRAPHS, INTRO_EDUCATION_LINKS, INTRO_FAQS, introFaqAnswerText } from '../src/data/introContent.js';
+import { HOME_TITLE, HOME_DESCRIPTION, HOME_EDUCATION_HEADING, HOME_EDUCATION_PARAGRAPHS, HOME_EDUCATION_LINKS, cleanBackendText, ensureHomeRefundFaq } from '../src/data/homeContent.js';
 
 declare const HTMLRewriter: any;
 
@@ -97,6 +98,15 @@ function buildSectionShellHtml(title: string, description: string, topHtml = '',
  * <h1> 固定為協會名稱（與前端 Header 一致），接著是協會簡介，再依序放入
  * 導讀與近期活動（topHtml）、內容區塊與常見問題（bottomHtml）。
  */
+/** 首頁登山教育段：與前端 App 同一份 src/data/homeContent.ts，prerender 直接輸出 */
+function buildHomeEducationHtml(): string {
+  return (
+    `<section aria-label="登山教育"><h2>${escapeHtml(HOME_EDUCATION_HEADING)}</h2>` +
+    HOME_EDUCATION_PARAGRAPHS.map((para) => `<p>${escapeHtml(para)}</p>`).join('') +
+    `<p>延伸閱讀：${HOME_EDUCATION_LINKS.map((l) => `<a href="${l.href}">${escapeHtml(l.text)}</a>`).join('、')}。</p></section>`
+  );
+}
+
 function buildHomeShellHtml(topHtml = '', bottomHtml = '', lastmod?: string): string {
   // 作者署名與更新日期：與前端 HomeBlocksSection 相同文字，作者 Person 的名稱在頁面上看得到
   const dateHtml =
@@ -107,7 +117,7 @@ function buildHomeShellHtml(topHtml = '', bottomHtml = '', lastmod?: string): st
     '<main><h1>亞馬遜國家山岳協會</h1>' +
     '<p>Amazon Alpine Association，社團法人・立案編號 台內團自第1130008137號。' +
     '協會宗旨：提倡全民運動、鍛鍊強健體魄、培養互助團隊精神，以及接觸大自然與山林相關知識及技能。</p>' +
-    `${dateHtml}${topHtml}${bottomHtml}${buildSiteNavHtml()}</main>`
+    `${dateHtml}${topHtml}${bottomHtml}${buildHomeEducationHtml()}${buildSiteNavHtml()}</main>`
   );
 }
 
@@ -217,7 +227,7 @@ function buildNavButtonBlocksHtml(
     .filter((b) => b.navButtonId === navButtonId && b.enabled && (b.title || '').trim() && (b.content || '').trim())
     .slice()
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-    .map((b) => `<section><h2>${escapeHtml(b.title.trim())}</h2>${formatLinkedMultilineHtml(b.content.trim(), 1)}</section>`)
+    .map((b) => `<section><h2>${escapeHtml(cleanBackendText(b.title.trim()))}</h2>${formatLinkedMultilineHtml(cleanBackendText(b.content.trim()), 1)}</section>`)
     .join('');
 }
 
@@ -238,8 +248,13 @@ async function loadPageTextHtml(env: WorkerEnv, path: string): Promise<{ top: st
     // 首頁（/）的區塊由「首頁區塊管理」另外注入，這裡不重複輸出
     const blocksHtml = path === '/' ? '' : buildNavButtonBlocksHtml(db, btn?.id);
     return {
-      top: formatLinkedMultilineHtml((btn?.introContent || '').trim()),
-      bottom: formatLinkedMultilineHtml((btn?.footerContent || '').trim()) + blocksHtml,
+      top: formatLinkedMultilineHtml(cleanBackendText((btn?.introContent || '').trim())),
+      bottom:
+        formatLinkedMultilineHtml(
+          path === '/'
+            ? ensureHomeRefundFaq((btn?.footerContent || '').trim())
+            : cleanBackendText((btn?.footerContent || '').trim())
+        ) + blocksHtml,
     };
   } catch (err) {
     console.error('Error loading page text:', err);
@@ -654,8 +669,8 @@ async function buildToolsShellHtml(env: WorkerEnv, title: string, description: s
       .map((t) => {
         const href = normalizeToolUrl(t.url);
         if (!href) return '';
-        const desc = (t.description || '').trim() ? `：${escapeHtml(t.description)}` : '';
-        return `<li><a href="${escapeHtml(href)}">${escapeHtml(t.title)}</a>${desc}</li>`;
+        const desc = (t.description || '').trim() ? `：${escapeHtml(cleanBackendText(t.description))}` : '';
+        return `<li><a href="${escapeHtml(href)}">${escapeHtml(cleanBackendText(t.title))}</a>${desc}</li>`;
       })
       .filter(Boolean)
       .join('');
@@ -1040,13 +1055,13 @@ async function getHomeFaqNode(env: WorkerEnv): Promise<Record<string, unknown> |
     const btn = (db.navButtons || []).find(
       (b) => ((b.url || '').replace(/\/+$/, '') || '/') === '/' || b.id === PAGE_TEXT_BUTTON_IDS['/']
     );
-    let faqs = parseFaqFromText((btn?.footerContent || '').trim());
+    let faqs = parseFaqFromText(ensureHomeRefundFaq((btn?.footerContent || '').trim()));
     if (faqs.length < 2) {
       // 首頁常見問題也可能寫在「首頁區塊」：標題含「常見問題」，內容為每題一段（Q：問題？／A：答案）
       const faqBlock = (db.homeBlocks || []).find(
         (b) => b.enabled && /常見問題/.test((b.title || '').trim()) && (b.content || '').trim()
       );
-      if (faqBlock) faqs = parseFaqFromText(`常見問題\n\n${faqBlock.content.trim()}`);
+      if (faqBlock) faqs = parseFaqFromText(ensureHomeRefundFaq(`常見問題\n\n${faqBlock.content.trim()}`));
     }
     if (faqs.length < 2) return undefined;
     return {
@@ -1076,7 +1091,7 @@ async function buildHomeBlocksHtml(env: WorkerEnv): Promise<string> {
       .filter((b) => b.enabled && (b.title || '').trim() && (b.content || '').trim())
       .slice()
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-      .map((b) => `<section><h2>${escapeHtml(b.title.trim())}</h2>${formatLinkedMultilineHtml(b.content.trim(), 1)}</section>`)
+      .map((b) => `<section><h2>${escapeHtml(cleanBackendText(b.title.trim()))}</h2>${formatLinkedMultilineHtml(ensureHomeRefundFaq(b.content.trim()), 1)}</section>`)
       .join('');
   } catch (err) {
     console.error('Error building home blocks:', err);
@@ -1154,8 +1169,8 @@ async function buildIntroLinksHtml(env: WorkerEnv, lastmod?: string): Promise<st
  */
 const ROUTE_META_MAP: Record<string, RouteMetadata> = {
   '/': {
-    title: '亞馬遜國家山岳協會｜登山活動行事曆、百岳行程與登山教學',
-    description: '想找適合自己的登山活動嗎？這裡整理了亞馬遜國家山岳協會（Amazon Alpine Association）近期的活動行事曆、台灣百岳行程介紹與登山入門教學，也提供行前準備與安全小提醒，陪您安心踏出第一步。',
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
   },
   '/intro': {
     title: INTRO_TITLE,

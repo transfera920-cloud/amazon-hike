@@ -175,7 +175,7 @@ async function runTests() {
     assert(resIntro.status === 200, 'Frontend SPA route /intro status is 200');
     assert(resIntro.headers.get('content-type')?.includes('text/html') === true, '/intro content-type is text/html');
     assert(textIntro.includes('<div id="root"'), '/intro returns SPA root element');
-    assert(textIntro.includes('登山入門指南 | 亞馬遜國家山岳協會'), '/intro has custom SEO title');
+    assert(textIntro.includes('登山入門教學｜新手第一次爬山先學什麼｜登山教育｜亞馬遜國家山岳協會'), '/intro has custom SEO title');
     assert(textIntro.includes('href="https://amazon-hike.com/intro"'), '/intro has custom canonical link');
     assert(textIntro.includes('content="https://amazon-hike.com/intro"'), '/intro has custom og:url');
 

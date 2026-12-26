@@ -22,6 +22,7 @@ import type { NavButtonActivity } from '../src/types.js';
 import { getYouTubeVideoId, normalizeToolUrl, normalizeUrl, isInternalUrl } from '../src/utils/url.js';
 import { findTransferLink } from '../src/utils/transferLinks.js';
 import { pickLatestHighlights } from '../src/utils/homeHighlights.js';
+import { INTRO_TITLE, INTRO_DESCRIPTION, INTRO_SUMMARY, INTRO_EDUCATION_HEADING, INTRO_EDUCATION_PARAGRAPHS, INTRO_EDUCATION_LINKS, INTRO_FAQS, introFaqAnswerText } from '../src/data/introContent.js';
 
 declare const HTMLRewriter: any;
 
@@ -377,7 +378,7 @@ const AUTHOR_PERSON: Record<string, unknown> = {
     '亞馬遜國家山岳協會領隊，擁有超過 10 年登山帶隊經驗，帶隊路線涵蓋入門百岳、進階百岳、百岳長程縱走，以及多條極端路線與探勘路線。',
   url: 'https://amazon-hike.com/about/',
   worksFor: { '@id': ORG_ID },
-  knowsAbout: ['登山入門教學', '登山領隊與隊伍管理', '高山行程規劃', '山區氣象判讀', '山域風險管理', '野外急救'],
+  knowsAbout: ['登山教育', '登山入門教學', '登山領隊與隊伍管理', '高山行程規劃', '山區氣象判讀', '山域風險管理', '野外急救'],
   hasCredential: [
     {
       '@type': 'EducationalOccupationalCredential',
@@ -574,26 +575,6 @@ function buildActivityJsonLd(
 }
 
 
-/** /intro FAQ 結構化資料，與頁面常見問題同步（改 FAQ 時，IntroView.tsx 的 INTRO_FAQS 與這裡一起改） */
-const INTRO_FAQ: { q: string; a: string }[] = [
-  { q: '登山新手第一次上山，要先學什麼？', a: '先學觀念與規劃，不是先買裝備。順序是選適合的路線、看懂天氣、準備基本裝備、留守回報、知道迷路與高山症怎麼處理。裝備買錯可以換，判斷錯了會出事。' },
-  { q: '第一次爬山適合去哪裡？', a: '從低海拔、路況明確、來回時間短的郊山開始，不要第一次就挑戰百岳。先累積體能與經驗，再逐步進階中級山與百岳。' },
-  { q: '登山新手必備裝備有哪些？', a: '基本必備：登山鞋、背包、兩截式雨衣、頭燈、充足飲水、行動糧、保暖衣物、手機離線地圖與行動電源。不要穿棉質上衣與牛仔褲，濕了會失溫。' },
-  { q: '登山新手水要帶多少？背包多重才合理？', a: '一日郊山飲水約 1.5 至 2 公升，依天氣、路線與個人流汗量調整，寧可多帶不要少帶。背包總重含水量在內，建議不超過體重的五分之一，新手先輕量化，過度負重本身就不安全。' },
-  { q: '爬山前一天要準備什麼？', a: '確認天氣預報、路線與折返時間、交通接駁、申請是否完成、保險是否有效，並把行程留給留守人。裝備前一晚打包檢查。' },
-  { q: '登山需要保險與申請嗎？', a: '需要。入山入園申請要合法完成，登山險要保，領隊證照要確認。申請與保險是出事時救援與理賠的依據。' },
-  { q: '天氣預報說會下雨，還可以出發嗎？', a: '不要只看降雨量。風速、溫度、濕度、日長時間與隊員耐受程度都要一起看。預報其實很準，是看解讀功力；即時天候系統性連續不佳，就撤退。' },
-  { q: '行程要怎麼安排才不會太趕？', a: '一天規劃的時間不應該超過日長，甚至更短；每天行走時間應該平均，預留交通接駁、休息與備援。' },
-  { q: '什麼是留守人？一定要有嗎？', a: '要。留守人是山下固定接收回報、判斷是否啟動救援的人。出發前把路線、宿點、折返時間與隊員名單留給留守人，定時或到營地回報。' },
-  { q: '登山迷路怎麼辦？', a: '先停下來，不要亂走。確認位置、保暖、保留電力，依 STOP 原則處理，並聯絡留守人或求援。' },
-  { q: '山上覺得很冷、發抖，需要注意什麼？', a: '失溫不見得是因為冷，是因為濕。濕了、冷了要主動跟領隊說，不要等，處理越早越好。' },
-  { q: '高山症有什麼症狀？怎麼辦？', a: '頭痛、噁心、食慾不振、睡不好、力不從心都可能是高山症。走不動、原因不明，一律以高山症論定，立即啟動專業救援並評估下撤。' },
-  { q: '新手第一次過夜要準備什麼？', a: '第一次過夜建議選有山屋的路線，降低風險；或路況明確的營地。必備帳篷或山屋睡袋、保暖衣物、頭燈、充足飲水與糧食。乾衣物與睡袋保持乾燥最重要，濕了會失溫，睡袋與乾衣物要防水打包。' },
-  { q: '跟團跟自組隊哪個比較安全？', a: '安全不在形式，在判斷。合格領隊帶隊、行程留給留守人、隊員能力與路線匹配，才是安全關鍵。自組隊若無人負責判斷與撤退決策，風險更高。' },
-  { q: '登山鞋一定要買很貴的嗎？', a: '不用買最貴，要買合腳、防滑、包覆足夠的。價格不是安全保證，合腳與抓地力才是；新鞋不要第一次上山就穿，先在平地與郊山試走。' },
-  { q: '登山有什麼不能穿的衣服？', a: '不要穿棉質上衣與牛仔褲，濕了不易乾、會失溫。選排汗快乾的化纖或羊毛衣物，兩截式雨衣與保暖層必帶。' },
-  { q: '新手可以自己一個人爬山嗎？', a: '不建議。先跟有經驗的山友或合格領隊累積經驗，學判斷，再評估獨攀。安全感不等於安全，有裝備、有手機，不代表有判斷力。' },
-];
 
 function buildIntroJsonLd(pageUrl: string, dateModified?: string): string {
   const graph = {
@@ -624,10 +605,10 @@ function buildIntroJsonLd(pageUrl: string, dateModified?: string): string {
         '@type': 'FAQPage',
         '@id': `${pageUrl}#faq`,
         inLanguage: 'zh-TW',
-        mainEntity: INTRO_FAQ.map((f) => ({
+        mainEntity: INTRO_FAQS.map((f) => ({
           '@type': 'Question',
           name: f.q,
-          acceptedAnswer: { '@type': 'Answer', text: f.a },
+          acceptedAnswer: { '@type': 'Answer', text: introFaqAnswerText(f) },
         })),
       },
       AUTHOR_PERSON,
@@ -1075,7 +1056,7 @@ async function getHomeFaqNode(env: WorkerEnv): Promise<Record<string, unknown> |
       mainEntity: faqs.map((f) => ({
         '@type': 'Question',
         name: f.q,
-        acceptedAnswer: { '@type': 'Answer', text: f.a },
+        acceptedAnswer: { '@type': 'Answer', text: introFaqAnswerText(f) },
       })),
     };
   } catch (err) {
@@ -1103,9 +1084,6 @@ async function buildHomeBlocksHtml(env: WorkerEnv): Promise<string> {
   }
 }
 
-/** /intro 一句話摘要（放在作者行下方，同時給結構化資料與靜態 HTML 使用） */
-const INTRO_SUMMARY =
-  '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救與應變法規。第一次上山從低海拔、路況明確的郊山開始，不要第一次就挑戰百岳。';
 
 /**
  * /intro 最近更新日：取已啟用章節 updatedAt 的最大值（與 sitemap 同一邏輯）。
@@ -1139,10 +1117,14 @@ async function buildIntroLinksHtml(env: WorkerEnv, lastmod?: string): Promise<st
     `<p>${escapeHtml(INTRO_SUMMARY)}</p>`;
   const faqHtml =
     '<section aria-label="常見問題"><p><strong>常見問題</strong></p><dl>' +
-    INTRO_FAQ.map((f) => `<dt>${escapeHtml(f.q)}</dt><dd>${escapeHtml(f.a)}</dd>`).join('') +
+    INTRO_FAQS.map((f) => `<dt>${escapeHtml(f.q)}</dt><dd>${escapeHtml(introFaqAnswerText(f))}</dd>`).join('') +
     '</dl></section>';
+  const educationHtml =
+    `<section aria-label="登山教育"><p><strong>${escapeHtml(INTRO_EDUCATION_HEADING)}</strong></p>` +
+    INTRO_EDUCATION_PARAGRAPHS.map((para) => `<p>${escapeHtml(para)}</p>`).join('') +
+    `<p>延伸閱讀：${INTRO_EDUCATION_LINKS.map((l) => `<a href="${l.href}">${escapeHtml(l.text)}</a>`).join('、')}。</p></section>`;
   const wrap = (middle: string) =>
-    `<main>${bylineHtml}${pageText.top}${middle}${pageText.bottom}${faqHtml}${buildSiteNavHtml()}</main>`;
+    `<main>${bylineHtml}${pageText.top}${educationHtml}${middle}${pageText.bottom}${faqHtml}${buildSiteNavHtml()}</main>`;
   try {
     const db = await loadDatabaseWorker(env);
     const enabledChapters = (db.chapters || [])
@@ -1176,8 +1158,8 @@ const ROUTE_META_MAP: Record<string, RouteMetadata> = {
     description: '想找適合自己的登山活動嗎？這裡整理了亞馬遜國家山岳協會（Amazon Alpine Association）近期的活動行事曆、台灣百岳行程介紹與登山入門教學，也提供行前準備與安全小提醒，陪您安心踏出第一步。',
   },
   '/intro': {
-    title: '登山入門教學｜新手第一次爬山先學什麼｜亞馬遜國家山岳協會',
-    description: '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救、應變法規。第一次上山從低海拔郊山開始，43 講領隊現場教學，含 FAQ 與出發前檢核。',
+    title: INTRO_TITLE,
+    description: INTRO_DESCRIPTION,
   },
   '/tools': {
     title: '登山工具與氣象服務 | 亞馬遜國家山岳協會',
@@ -1430,7 +1412,7 @@ async function buildLlmsTxt(env: WorkerEnv): Promise<string> {
   lines.push('## 主要頁面');
   lines.push(`- [活動行事曆](${SITE_ORIGIN}/)：協會近期登山活動與行程`);
   lines.push(`- [關於協會](${SITE_ORIGIN}/about/)：立案資訊、教材作者與領隊資歷、官方聯絡方式`);
-  lines.push(`- [登山入門教學](${SITE_ORIGIN}/intro)：從行前規劃、裝備、氣象到安全與法規的入門章節`);
+  lines.push(`- [登山入門教學](${SITE_ORIGIN}/intro)：登山教育全系列，從行前規劃、裝備、氣象到安全與法規的入門章節，教的不只是技巧，更是判斷`);
   lines.push(`- [登山工具與氣象服務](${SITE_ORIGIN}/tools)：登山計算工具與氣象、路況查詢`);
   lines.push(`- [活動花絮影音](${SITE_ORIGIN}/highlights)：歷年登山活動影片`);
   lines.push(`- [政策與條款](${SITE_ORIGIN}/policies)：章程、活動參與安全守則、退費規範與隱私權聲明`);
@@ -1898,8 +1880,8 @@ ${activityUrls}
           // /intro SEO 標題與描述以 code 為準，避免後臺舊標題覆蓋
           if (normalizedPath === '/intro') {
             routeMeta = {
-              title: '登山入門教學｜新手第一次爬山先學什麼｜亞馬遜國家山岳協會',
-              description: '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救、應變法規。第一次上山從低海拔郊山開始，43 講領隊現場教學，含 FAQ 與出發前檢核。',
+              title: INTRO_TITLE,
+              description: INTRO_DESCRIPTION,
             };
           }
         } catch (err) {

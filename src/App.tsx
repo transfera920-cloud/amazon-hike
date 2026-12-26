@@ -7,6 +7,7 @@ import { HomeHighlightsSection } from './components/HomeHighlightsSection.js';
 import { NavButtonBlocksSection } from './components/NavButtonBlocksSection.js';
 import { findPageNavButton } from './utils/activitySeo.js';
 import { IntroView } from './components/IntroView.js';
+import { INTRO_TITLE, INTRO_DESCRIPTION } from './data/introContent.js';
 import { ChapterView } from './components/ChapterView.js';
 import { ToolsView } from './components/ToolsView.js';
 import { HighlightsView } from './components/HighlightsView.js';
@@ -394,8 +395,8 @@ export default function App() {
         description: '想找適合自己的登山活動嗎？這裡整理了亞馬遜國家山岳協會（Amazon Alpine Association）近期的活動行事曆、台灣百岳行程介紹與登山入門教學，也提供行前準備與安全小提醒，陪您安心踏出第一步。',
       },
       '/intro': {
-        title: '登山入門教學｜新手第一次爬山先學什麼｜亞馬遜國家山岳協會',
-        description: '登山新手先學觀念與規劃，再學地圖天氣、裝備體能、風險團隊、迷路自救、應變法規。第一次上山從低海拔郊山開始，43 講領隊現場教學，含 FAQ 與出發前檢核。',
+        title: INTRO_TITLE,
+        description: INTRO_DESCRIPTION,
       },
       '/tools': {
         title: '登山工具與氣象服務 | 亞馬遜國家山岳協會',

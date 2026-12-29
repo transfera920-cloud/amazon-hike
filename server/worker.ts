@@ -78,6 +78,7 @@ function buildSiteNavHtml(): string {
     '<nav aria-label="合作服務"><ul>' +
     '<li><a href="https://transfer.amazon-hike.com/">亞馬遜高山接駁（登山口包車）</a></li>' +
     '<li><a href="https://price.amazon-hike.com/">接駁費用試算</a></li>' +
+    '<li><a href="https://airport.amazon-hike.com/">嘉義機場接送</a></li>' +
     '</ul></nav>';
   return `<nav aria-label="主要導覽"><ul>${items}</ul></nav>${partners}`;
 }

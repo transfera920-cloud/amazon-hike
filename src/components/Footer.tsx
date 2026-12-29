@@ -64,6 +64,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 接駁費用試算
               </a>
             </li>
+            <li>
+              <a
+                href="https://airport.amazon-hike.com/"
+                target="_blank"
+                rel="noopener"
+                className="hover:text-emerald-300 hover:underline transition-colors"
+              >
+                嘉義機場接送
+              </a>
+            </li>
           </ul>
         </nav>
         <div className="flex items-center justify-center gap-2">
